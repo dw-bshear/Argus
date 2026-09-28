@@ -1,0 +1,42 @@
+# Windows Server / IIS deployment notes
+
+Argus is intended to run as an ASP.NET Core application behind IIS on Windows Server.
+
+## Target components
+
+- Windows Server 2022 or newer
+- IIS with ASP.NET Core Hosting Bundle for the selected .NET runtime
+- SQL Server database for Argus persistence
+- Network access from the Argus server to the SolarWinds API/SWIS endpoint
+
+## Publish shape
+
+Development publish command:
+
+```powershell
+dotnet publish .\Argus.Web\Argus.Web.csproj -c Release -o C:\Deploy\Argus
+```
+
+The IIS site/application should point to the published folder. Production configuration should be provided through IIS environment variables, appsettings production transforms, or a protected configuration provider. Do not commit production connection strings, SolarWinds credentials, or SQL credentials to the repository.
+
+## SQL Server guidance
+
+Use a dedicated Argus database even if the database is hosted on the same SQL Server instance used by SolarWinds. Argus should not write into SolarWinds database tables.
+
+Expected configuration key:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=SQLSERVER;Database=Argus;Integrated Security=True;TrustServerCertificate=True"
+  }
+}
+```
+
+## IIS/authentication direction
+
+Most users will view dashboards only. Argus should support a separate Location Manager role for users who can maintain groups and node metadata. The likely deployment direction is Windows Integrated Authentication with Argus-managed application roles.
+
+## Offline map assets
+
+The map page must not depend on public internet tile servers. Map assets should be packaged or hosted internally. Current product requirements are initial zoom level 3 and maximum zoom level 8, which keeps the offline map asset set more manageable than street-level maps.

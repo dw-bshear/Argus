@@ -1,0 +1,40 @@
+@page
+@model Argus.Web.Pages.LocationsModel
+@{
+    ViewData["Title"] = "Locations";
+}
+
+<section class="page-header">
+    <p class="eyebrow">Grouping workspace</p>
+    <h1>Locations</h1>
+    <p>Create WAN locations in Argus and assign imported SolarWinds nodes without having to maintain SolarWinds groups.</p>
+</section>
+
+<div class="split-layout">
+    <section class="panel-card">
+        <h2>Current locations</h2>
+        @foreach (var location in Model.Dashboard.Locations)
+        {
+            var statusClass = location.Health.ToString().ToLowerInvariant();
+            <div class="location-row">
+                <span class="status-dot @statusClass" aria-hidden="true"></span>
+                <div>
+                    <strong>@location.Name</strong>
+                    <span>@location.StatusText</span>
+                </div>
+                <small>@location.Latitude, @location.Longitude</small>
+            </div>
+        }
+    </section>
+
+    <section class="panel-card accent">
+        <h2>Location manager role</h2>
+        <p>Argus will support a dedicated account type for users who can create groups, assign nodes, and fill in local fields such as friendly names and coordinates.</p>
+        <ul class="check-list">
+            <li>Assign nodes to locations</li>
+            <li>Add friendly node names</li>
+            <li>Add location coordinates</li>
+            <li>Review unassigned imported nodes</li>
+        </ul>
+    </section>
+</div>

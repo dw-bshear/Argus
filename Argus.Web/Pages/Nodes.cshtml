@@ -1,0 +1,38 @@
+@page
+@model Argus.Web.Pages.NodesModel
+@{
+    ViewData["Title"] = "Nodes";
+}
+
+<section class="page-header">
+    <p class="eyebrow">SolarWinds inventory</p>
+    <h1>Nodes</h1>
+    <p>Argus keeps the SolarWinds node identity intact while allowing a local friendly name and Prism/Argus location assignment for user-facing views.</p>
+</section>
+
+<div class="table-card">
+    <table class="argus-table">
+        <thead>
+            <tr>
+                <th>Display name</th>
+                <th>SolarWinds caption</th>
+                <th>IP address</th>
+                <th>Status</th>
+                <th>Argus location</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Nodes)
+        {
+            var statusClass = item.Node.Status.ToString().ToLowerInvariant();
+            <tr>
+                <td>@item.Node.DisplayName</td>
+                <td><code>@item.Node.Caption</code></td>
+                <td>@item.Node.IpAddress</td>
+                <td><span class="pill @statusClass">@item.Node.Status</span></td>
+                <td>@(item.LocationName ?? "Unassigned")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

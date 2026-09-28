@@ -1,0 +1,47 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "WAN Health";
+}
+
+<section class="hero-panel">
+    <div>
+        <p class="eyebrow">WAN location health</p>
+        <h1>Argus</h1>
+        <p class="lead">A many-eyed watcher for SolarWinds-monitored locations. Import nodes, group them inside Argus, and present site health as simple status cards.</p>
+    </div>
+    <div class="hero-metrics" aria-label="Location manager work queue">
+        <div><strong>@Model.WorkQueue.TotalNodeCount</strong><span>Total nodes</span></div>
+        <div><strong>@Model.WorkQueue.AssignedNodeCount</strong><span>Assigned</span></div>
+        <div><strong>@Model.WorkQueue.UnassignedNodeCount</strong><span>Unassigned</span></div>
+    </div>
+</section>
+
+<section class="section-heading">
+    <div>
+        <p class="eyebrow">At-a-glance status</p>
+        <h2>WAN locations</h2>
+    </div>
+    <a class="button-link" asp-page="/Map">Open map</a>
+</section>
+
+<div class="location-grid">
+@foreach (var location in Model.Dashboard.Locations)
+{
+    var statusClass = location.Health.ToString().ToLowerInvariant();
+    <article class="location-card @statusClass">
+        <div class="status-row">
+            <span class="status-dot @statusClass" aria-hidden="true"></span>
+            <span class="status-label">@location.Health</span>
+        </div>
+        <h3>@location.Name</h3>
+        <p>@location.Description</p>
+        <div class="node-count">@location.StatusText</div>
+        <dl class="mini-stats">
+            <div><dt>Up</dt><dd>@location.UpNodeCount</dd></div>
+            <div><dt>Down</dt><dd>@location.DownNodeCount</dd></div>
+            <div><dt>Total</dt><dd>@location.TotalNodeCount</dd></div>
+        </dl>
+    </article>
+}
+</div>

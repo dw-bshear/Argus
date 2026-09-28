@@ -1,0 +1,38 @@
+@page
+@model Argus.Web.Pages.Admin.SettingsModel
+@{
+    ViewData["Title"] = "Settings";
+}
+
+<section class="page-header">
+    <p class="eyebrow">Administration</p>
+    <h1>Settings</h1>
+    <p>Configuration targets for SolarWinds, SQL Server, IIS, roles, and offline map assets.</p>
+</section>
+
+<div class="settings-grid">
+    <section class="panel-card">
+        <h2>SolarWinds connection</h2>
+        <p>Argus will use SolarWinds as the node/status source of truth and keep grouping/friendly fields locally.</p>
+        <label>SolarWinds SWIS endpoint <input value="https://solarwinds.example.com:17778/SolarWinds/InformationService/v3/Json" /></label>
+        <label>Poll interval <input value="60 seconds" /></label>
+    </section>
+    <section class="panel-card">
+        <h2>SQL Server</h2>
+        <p>Production deployments can point Argus at the same SQL Server infrastructure used by SolarWinds, using a separate Argus database.</p>
+        <code>ConnectionStrings:DefaultConnection</code>
+    </section>
+    <section class="panel-card">
+        <h2>Roles</h2>
+        <ul class="check-list">
+            <li><strong>Viewer:</strong> read-only WAN status access for most users</li>
+            <li><strong>Location Manager:</strong> group nodes and edit friendly fields</li>
+            <li><strong>Administrator:</strong> manage system settings and integrations</li>
+        </ul>
+    </section>
+    <section class="panel-card">
+        <h2>Appearance</h2>
+        <p>Users can switch between light and dark modes. The preference is saved in the browser for now and can later be stored per account.</p>
+        <button class="button-link" type="button" data-theme-toggle>Toggle theme</button>
+    </section>
+</div>

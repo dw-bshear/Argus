@@ -1,0 +1,38 @@
+@page
+@model Argus.Web.Pages.MapModel
+@{
+    ViewData["Title"] = "Map";
+}
+
+<section class="page-header">
+    <p class="eyebrow">Offline map</p>
+    <h1>Global WAN map</h1>
+    <p>The map is designed for disconnected environments: initial zoom level 3, maximum zoom level 8, and locally hosted map tiles for city-level context.</p>
+</section>
+
+<div class="map-shell"
+     data-initial-zoom="@MapDefaults.InitialZoom"
+     data-max-zoom="@MapDefaults.MaximumZoom"
+     data-focus-zoom="@MapDefaults.LocationFocusZoom">
+    <div class="map-grid" aria-label="Offline map preview">
+        @foreach (var location in Model.Dashboard.Locations)
+        {
+            var statusClass = location.Health.ToString().ToLowerInvariant();
+            <button class="map-marker @statusClass"
+                    style="--lat:@location.Latitude; --lon:@location.Longitude"
+                    title="@location.Name: @location.StatusText">
+                <span class="status-dot @statusClass" aria-hidden="true"></span>
+                @location.Name
+            </button>
+        }
+    </div>
+    <aside class="map-notes">
+        <h2>Map defaults</h2>
+        <dl>
+            <div><dt>Initial zoom</dt><dd>@MapDefaults.InitialZoom</dd></div>
+            <div><dt>Maximum zoom</dt><dd>@MapDefaults.MaximumZoom</dd></div>
+            <div><dt>Focus zoom</dt><dd>@MapDefaults.LocationFocusZoom</dd></div>
+        </dl>
+        <p>Production implementation will use local/offline map assets rather than internet tile providers.</p>
+    </aside>
+</div>
