@@ -33,6 +33,16 @@ Expected configuration key:
 }
 ```
 
+For IIS, set the equivalent environment variable on the application pool or IIS site:
+
+```text
+ConnectionStrings__DefaultConnection=Server=SQLSERVER;Database=Argus;Integrated Security=True;TrustServerCertificate=True
+```
+
+Sprint 1 uses EF Core `EnsureCreated` to bootstrap the MVP schema. Before production release, replace this with EF Core migrations and a controlled deployment step.
+
+The application seeds the Viewer, Location Manager, and Administrator roles plus default map/SolarWinds settings on startup. Demo node/location data is only seeded when no SQL Server connection string is configured.
+
 ## IIS/authentication direction
 
 Most users will view dashboards only. Argus should support a separate Location Manager role for users who can maintain groups and node metadata. The likely deployment direction is Windows Integrated Authentication with Argus-managed application roles.

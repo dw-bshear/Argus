@@ -38,21 +38,33 @@ Initial map behavior:
 - Location focus zoom: 8
 - Offline/local map assets only; no internet tile dependency
 
-## Persistence direction
+## Persistence model
 
 Use SQL Server for production. The recommended pattern is a separate Argus database on the same SQL Server platform used by SolarWinds, not direct writes to the SolarWinds database.
 
-Suggested tables:
+Sprint 1 adds the EF Core model and SQL Server provider. When `ConnectionStrings:DefaultConnection` is present, Argus registers `ArgusDbContext` against SQL Server. When the connection string is absent, the app uses an EF Core in-memory database with demo data for local review.
+
+Current tables/entities:
 
 - SolarWindsNodes
 - Locations
 - NodeLocationAssignments
 - NodeAnnotations
-- LocationCoordinates
 - Users
 - Roles
 - SyncRuns
 - Settings
+
+### Important persistence boundaries
+
+- `SolarWindsNodes` stores imported SolarWinds-owned identity/status fields.
+- `NodeAnnotations` stores Argus-owned friendly names and notes so SolarWinds refreshes do not overwrite local presentation fields.
+- `NodeLocationAssignments` stores Argus-owned grouping, avoiding a dependency on SolarWinds groups.
+- `Locations` stores location names, descriptions, status rollup membership, and latitude/longitude.
+- `Roles` seeds Viewer, Location Manager, and Administrator application roles.
+- `Settings` seeds map zoom defaults and SolarWinds integration placeholders.
+
+Initial schema creation currently uses `EnsureCreated` for the MVP scaffold. Before production packaging, this should move to EF Core migrations so schema upgrades are explicit and repeatable.
 
 ## Authentication direction
 
