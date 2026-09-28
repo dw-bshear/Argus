@@ -10,6 +10,7 @@ This repository currently contains the first ASP.NET Core/Razor Pages scaffold f
 - SolarWinds-style node inventory with local friendly display names
 - Location grouping workspace concept for Location Managers
 - Offline map page concept with initial zoom level 3 and maximum zoom level 8
+- Leaflet-based map page with local tile URL support and clustered WAN location markers
 - Light/dark mode toggle stored in the browser
 - Tested domain logic for node health rollups, friendly names, map defaults, and role permissions
 - EF Core persistence model for Argus-owned data: locations, assignments, node annotations, roles, users, settings, and sync runs
@@ -58,4 +59,5 @@ dotnet run --project .\Argus.Web\Argus.Web.csproj
 
 - [Architecture notes](docs/architecture.md)
 - [Windows Server/IIS deployment notes](docs/windows-server-iis.md)
+- [Offline map tile import](docs/offline-map-tiles.md)
 - [SolarWinds integration plan](docs/solarwinds-integration.md)

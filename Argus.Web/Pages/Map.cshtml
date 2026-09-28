@@ -4,35 +4,46 @@
     ViewData["Title"] = "Map";
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/leaflet.markercluster/MarkerCluster.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/leaflet.markercluster/MarkerCluster.Default.css" asp-append-version="true" />
+}
+
 <section class="page-header">
     <p class="eyebrow">Offline map</p>
     <h1>Global WAN map</h1>
-    <p>The map is designed for disconnected environments: initial zoom level 3, maximum zoom level 8, and locally hosted map tiles for city-level context.</p>
+    <p>Argus uses Leaflet with locally hosted map tiles. The map opens at zoom level 3, allows zooming to level 8, and clusters nearby locations until users zoom in far enough to see sites individually.</p>
 </section>
 
-<div class="map-shell"
-     data-initial-zoom="@MapDefaults.InitialZoom"
-     data-max-zoom="@MapDefaults.MaximumZoom"
-     data-focus-zoom="@MapDefaults.LocationFocusZoom">
-    <div class="map-grid" aria-label="Offline map preview">
-        @foreach (var location in Model.Dashboard.Locations)
-        {
-            var statusClass = location.Health.ToString().ToLowerInvariant();
-            <button class="map-marker @statusClass"
-                    style="--lat:@location.Latitude; --lon:@location.Longitude"
-                    title="@location.Name: @location.StatusText">
-                <span class="status-dot @statusClass" aria-hidden="true"></span>
-                @location.Name
-            </button>
-        }
-    </div>
+<div class="leaflet-map-shell">
+    <div id="argus-map"
+         class="argus-leaflet-map"
+         data-map-locations-url="/api/map/locations"
+         data-tile-url="/map-tiles/{z}/{x}/{y}.png"
+         data-initial-zoom="@MapDefaults.InitialZoom"
+         data-min-zoom="@MapDefaults.MinimumZoom"
+         data-max-zoom="@MapDefaults.MaximumZoom"
+         data-focus-zoom="@MapDefaults.LocationFocusZoom"
+         data-default-latitude="20"
+         data-default-longitude="0"
+         aria-label="Offline world map showing Argus WAN locations"></div>
     <aside class="map-notes">
-        <h2>Map defaults</h2>
+        <h2>Offline map package</h2>
+        <p>Map tiles are intentionally installed after the application package is deployed. Place zoom levels 3 through 8 under <code>wwwroot/map-tiles</code>.</p>
         <dl>
             <div><dt>Initial zoom</dt><dd>@MapDefaults.InitialZoom</dd></div>
             <div><dt>Maximum zoom</dt><dd>@MapDefaults.MaximumZoom</dd></div>
-            <div><dt>Focus zoom</dt><dd>@MapDefaults.LocationFocusZoom</dd></div>
+            <div><dt>Tile path</dt><dd><code>/map-tiles/{z}/{x}/{y}.png</code></dd></div>
         </dl>
-        <p>Production implementation will use local/offline map assets rather than internet tile providers.</p>
+        <div id="map-tile-warning" class="map-warning" hidden>
+            Offline map tiles are not installed yet. Location markers still load, but the world map background requires the post-install tile import task.
+        </div>
     </aside>
 </div>
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
+    <script src="~/lib/leaflet.markercluster/leaflet.markercluster.js" asp-append-version="true"></script>
+    <script src="~/js/argus-map.js" asp-append-version="true"></script>
+}

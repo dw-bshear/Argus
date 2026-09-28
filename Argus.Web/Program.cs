@@ -1,10 +1,15 @@
 using Argus.Web.Data;
 using Argus.Web.Services;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 var usingSqlServer = !string.IsNullOrWhiteSpace(connectionString);
@@ -43,6 +48,8 @@ if (!app.Environment.IsDevelopment())
 app.UseRouting();
 app.UseAuthorization();
 app.MapStaticAssets();
+app.MapGet("/api/map/locations", (IArgusRepository repository) => Results.Ok(MapLocationFeed.Build(repository)))
+    .WithName("GetMapLocations");
 app.MapRazorPages()
    .WithStaticAssets();
 

@@ -36,6 +36,8 @@ Initial map behavior:
 - Initial zoom level: 3
 - Maximum zoom level: 8
 - Location focus zoom: 8
+- Leaflet-based offline map with local tile URL `/map-tiles/{z}/{x}/{y}.png`
+- Marker clustering so broad zoom levels summarize nearby WAN locations and closer zoom levels split locations into individual markers
 - Offline/local map assets only; no internet tile dependency
 
 ## Persistence model

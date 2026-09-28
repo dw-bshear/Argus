@@ -49,4 +49,14 @@ Most users will view dashboards only. Argus should support a separate Location M
 
 ## Offline map assets
 
-The map page must not depend on public internet tile servers. Map assets should be packaged or hosted internally. Current product requirements are initial zoom level 3 and maximum zoom level 8, which keeps the offline map asset set more manageable than street-level maps.
+The map page must not depend on public internet tile servers. Argus includes Leaflet and marker clustering assets in the application package, but imported map tiles are intentionally excluded from GitHub and release source.
+
+After deploying the application package, run the post-install tile import task:
+
+```powershell
+.\tools\Import-ArgusMapTiles.ps1 `
+  -TilePackage D:\InstallMedia\ArgusMapTiles-z3-z8-2026Q4.zip `
+  -Destination C:\inetpub\Argus\wwwroot\map-tiles
+```
+
+Current product requirements are initial zoom level 3 and maximum zoom level 8, which keeps the offline map asset set more manageable than street-level maps. See [offline map tile import](offline-map-tiles.md) for the tile package contract.

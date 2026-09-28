@@ -11,6 +11,10 @@
 *.sln.docstates
 *.env
 
+# Argus offline map tile packages are imported after install and should not be committed.
+Argus.Web/wwwroot/map-tiles/*
+!Argus.Web/wwwroot/map-tiles/README.txt
+
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 
