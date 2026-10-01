@@ -58,6 +58,15 @@ Run the import script on the IIS server after the Argus application files are de
 
 The script verifies that zoom folders 3 through 8 are present, prints the SHA-256 hash for zip packages, copies the tiles into the IIS-served folder, and reports the imported tile count.
 
+If the tile package only contains a smaller range, pass the matching range explicitly. For example, a Protomaps extract created with `--maxzoom=6` should be imported with:
+
+```powershell
+.\tools\Import-ArgusMapTiles.ps1 `
+  -TilePackage D:\InstallMedia\ArgusMapTiles-z3-z6-protomaps.zip `
+  -Destination C:\inetpub\Argus\wwwroot\map-tiles `
+  -RequiredZoomLevels @(3,4,5,6)
+```
+
 ## Where to obtain map data
 
 Argus keeps map data out of GitHub so each organization can choose an appropriate basemap, license, and coverage area. The current import script expects a raster XYZ tile package laid out as `{z}\{x}\{y}.png`. If a provider supplies vector tiles, MBTiles, or PMTiles, export or convert the selected map into raster XYZ tiles before running `Import-ArgusMapTiles.ps1`.

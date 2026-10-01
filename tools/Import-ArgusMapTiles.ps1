@@ -62,7 +62,7 @@ try {
         New-Item -ItemType Directory -Path $tempRoot | Out-Null
         Expand-Archive -LiteralPath $source -DestinationPath $tempRoot -Force
         $candidateRoots = @($tempRoot) + @(Get-ChildItem -LiteralPath $tempRoot -Directory | Select-Object -ExpandProperty FullName)
-        $importRoot = $candidateRoots | Where-Object { (Test-ZoomFolders -Root $_ -ZoomLevels $RequiredZoomLevels).Count -eq 0 } | Select-Object -First 1
+        $importRoot = $candidateRoots | Where-Object { @(Test-ZoomFolders -Root $_ -ZoomLevels $RequiredZoomLevels).Count -eq 0 } | Select-Object -First 1
         if (-not $importRoot) {
             throw "Could not find zoom folders $($RequiredZoomLevels -join ', ') in the extracted tile package."
         }
@@ -71,7 +71,7 @@ try {
         throw "TilePackage must be a .zip file or a directory."
     }
 
-    $missingZoomLevels = Test-ZoomFolders -Root $importRoot -ZoomLevels $RequiredZoomLevels
+    $missingZoomLevels = @(Test-ZoomFolders -Root $importRoot -ZoomLevels $RequiredZoomLevels)
     if ($missingZoomLevels.Count -gt 0) {
         throw "Tile package is missing required zoom folders: $($missingZoomLevels -join ', '). Expected zoom levels: $($RequiredZoomLevels -join ', ')."
     }
