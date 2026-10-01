@@ -77,8 +77,9 @@ public class ArgusDomainTests
     }
 
     [Fact]
-    public void Offline_map_defaults_load_at_zoom_three_and_stop_at_zoom_eight()
+    public void Map_defaults_match_offline_world_view_requirements()
     {
+        Assert.Equal(3, MapDefaults.MinimumZoom);
         Assert.Equal(3, MapDefaults.InitialZoom);
         Assert.Equal(8, MapDefaults.MaximumZoom);
         Assert.Equal(8, MapDefaults.LocationFocusZoom);

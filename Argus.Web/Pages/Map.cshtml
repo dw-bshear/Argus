@@ -13,10 +13,10 @@
 <section class="page-header">
     <p class="eyebrow">Offline map</p>
     <h1>Global WAN map</h1>
-    <p>Argus uses Leaflet with locally hosted map tiles. The map opens at zoom level 3, allows zooming to level 8, and clusters nearby locations until users zoom in far enough to see sites individually.</p>
+    <p>Use the map to move from a regional WAN view into individual site status. Nearby locations cluster together until the view is close enough to separate them.</p>
 </section>
 
-<div class="leaflet-map-shell">
+<div class="leaflet-map-shell map-fullscreen-card">
     <div id="argus-map"
          class="argus-leaflet-map"
          data-map-locations-url="/api/map/locations"
@@ -28,18 +28,9 @@
          data-default-latitude="20"
          data-default-longitude="0"
          aria-label="Offline world map showing Argus WAN locations"></div>
-    <aside class="map-notes">
-        <h2>Offline map package</h2>
-        <p>Map tiles are intentionally installed after the application package is deployed. Place zoom levels 3 through 8 under <code>wwwroot/map-tiles</code>.</p>
-        <dl>
-            <div><dt>Initial zoom</dt><dd>@MapDefaults.InitialZoom</dd></div>
-            <div><dt>Maximum zoom</dt><dd>@MapDefaults.MaximumZoom</dd></div>
-            <div><dt>Tile path</dt><dd><code>/map-tiles/{z}/{x}/{y}.png</code></dd></div>
-        </dl>
-        <div id="map-tile-warning" class="map-warning" hidden>
-            Offline map tiles are not installed yet. Location markers still load, but the world map background requires the post-install tile import task.
-        </div>
-    </aside>
+    <div id="map-tile-warning" class="map-warning map-warning-floating" hidden>
+        Offline map background is not installed yet. Location markers still load, but the basemap requires the post-install tile import task.
+    </div>
 </div>
 
 @section Scripts {

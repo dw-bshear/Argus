@@ -47,6 +47,9 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 app.UseAuthorization();
+// Runtime-imported offline map tiles are intentionally not part of the
+// build-time static asset manifest, so serve wwwroot files from disk too.
+app.UseStaticFiles();
 app.MapStaticAssets();
 app.MapGet("/api/map/locations", (IArgusRepository repository) => Results.Ok(MapLocationFeed.Build(repository)))
     .WithName("GetMapLocations");

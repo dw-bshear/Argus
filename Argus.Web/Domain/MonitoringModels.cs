@@ -108,7 +108,7 @@ public static class LocationHealthCalculator
 
 public static class MapDefaults
 {
-    public const int MinimumZoom = 2;
+    public const int MinimumZoom = 3;
     public const int InitialZoom = 3;
     public const int MaximumZoom = 8;
     public const int LocationFocusZoom = 8;

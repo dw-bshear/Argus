@@ -5,7 +5,7 @@
   }
 
   const initialZoom = Number(mapElement.dataset.initialZoom || 3);
-  const minZoom = Number(mapElement.dataset.minZoom || 2);
+  const minZoom = Number(mapElement.dataset.minZoom || 3);
   const maxZoom = Number(mapElement.dataset.maxZoom || 8);
   const defaultLatitude = Number(mapElement.dataset.defaultLatitude || 20);
   const defaultLongitude = Number(mapElement.dataset.defaultLongitude || 0);
@@ -16,13 +16,15 @@
   const map = L.map(mapElement, {
     minZoom,
     maxZoom,
-    worldCopyJump: true
+    maxBounds: [[-85, -180], [85, 180]],
+    maxBoundsViscosity: 0.75,
+    worldCopyJump: false
   }).setView([defaultLatitude, defaultLongitude], initialZoom);
 
   const tiles = L.tileLayer(tileUrl, {
     minZoom,
     maxZoom,
-    noWrap: false,
+    noWrap: true,
     attribution: 'Offline map tiles'
   });
 
