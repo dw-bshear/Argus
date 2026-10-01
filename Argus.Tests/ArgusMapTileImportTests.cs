@@ -57,7 +57,7 @@ public class ArgusMapTileImportTests
 
     private static IFormFile OpenFormFile(string path)
     {
-        var stream = File.OpenRead(path);
+        var stream = new MemoryStream(File.ReadAllBytes(path));
         return new FormFile(stream, 0, stream.Length, "TilePackage", Path.GetFileName(path));
     }
 
