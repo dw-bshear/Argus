@@ -1,0 +1,35 @@
+@page
+@model Argus.Web.Pages.LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<section class="page-header">
+    <p class="eyebrow">Argus access</p>
+    <h1>Sign in</h1>
+    <p>Production deployments should use IIS, Windows Integrated Authentication, or internal SSO with Argus application roles.</p>
+</section>
+
+<section class="panel-card login-card">
+    @if (Model.DemoLoginEnabled)
+    {
+        <h2>Development demo sign-in</h2>
+        <p class="muted-note">This local development helper is for reviewing role-gated pages before production SSO is connected.</p>
+        <form method="post" class="tile-import-form">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <label asp-for="Role">
+                Role
+                <select asp-for="Role">
+                    <option value="Viewer">Viewer</option>
+                    <option value="Administrator">Administrator</option>
+                </select>
+            </label>
+            <button class="button-link" type="submit">Sign in</button>
+        </form>
+    }
+    else
+    {
+        <h2>Hosting-managed sign-in</h2>
+        <p>Argus is waiting for the hosting authentication provider to identify the current user.</p>
+    }
+</section>

@@ -1,0 +1,68 @@
+@page
+@model Argus.Web.Pages.Admin.MapTilesModel
+@{
+    ViewData["Title"] = "Map tile updates";
+}
+
+<section class="page-header">
+    <p class="eyebrow">Administration</p>
+    <h1>Update offline map tiles</h1>
+    <p>Import a raster XYZ tile package after installation without adding large map files to the Argus GitHub repository.</p>
+</section>
+
+<div class="settings-grid admin-map-tiles">
+    <section class="panel-card accent">
+        <h2>Current import target</h2>
+        <p>Argus serves imported tiles from the local web root using the Leaflet URL pattern below.</p>
+        <dl class="settings-summary">
+            <div>
+                <dt>Tile URL</dt>
+                <dd><code>/map-tiles/{z}/{x}/{y}.png</code></dd>
+            </div>
+            <div>
+                <dt>Server folder</dt>
+                <dd><code>@Model.TileDestinationPath</code></dd>
+            </div>
+        </dl>
+        <p class="muted-note">Only users in the Argus Administrator role can upload and replace offline map data.</p>
+    </section>
+
+    <section class="panel-card">
+        <h2>Import tile package</h2>
+
+        @if (TempData["MapTileImportMessage"] is string message)
+        {
+            <div class="status-message success">@message</div>
+        }
+
+        <form method="post" enctype="multipart/form-data" class="tile-import-form">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <label asp-for="TilePackage">
+                Tile package (.zip)
+                <input asp-for="TilePackage" type="file" accept=".zip,application/zip" />
+                <span asp-validation-for="TilePackage" class="text-danger"></span>
+            </label>
+            <div class="zoom-range-grid">
+                <label asp-for="MinimumZoom">
+                    Minimum zoom
+                    <input asp-for="MinimumZoom" min="0" max="18" />
+                </label>
+                <label asp-for="MaximumZoom">
+                    Maximum zoom
+                    <input asp-for="MaximumZoom" min="0" max="18" />
+                    <span asp-validation-for="MaximumZoom" class="text-danger"></span>
+                </label>
+            </div>
+            <button class="button-link" type="submit">Update offline map tiles</button>
+        </form>
+    </section>
+</div>
+
+<section class="panel-card map-import-guidance">
+    <h2>Package requirements</h2>
+    <ul class="check-list">
+        <li>Upload a .zip containing raster XYZ folders such as <code>3/2/3.png</code>.</li>
+        <li>Use the zoom range controls when importing packages that do not include the full z3-z8 Argus default range.</li>
+        <li>The import replaces only the selected zoom folders and leaves the repository size unchanged.</li>
+    </ul>
+</section>

@@ -1,11 +1,22 @@
 using Argus.Web.Data;
 using Argus.Web.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Login";
+        options.AccessDeniedPath = "/AccessDenied";
+    });
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(ArgusPolicies.AdministratorOnly, policy => policy.RequireRole("Administrator"));
+});
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
@@ -26,6 +37,7 @@ builder.Services.AddDbContext<ArgusDbContext>(options =>
     }
 });
 builder.Services.AddScoped<IArgusRepository, EfArgusRepository>();
+builder.Services.AddScoped<IMapTileImportService, MapTileImportService>();
 
 var app = builder.Build();
 
@@ -46,6 +58,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseRouting();
+app.UseAuthentication();
 app.UseAuthorization();
 // Runtime-imported offline map tiles are intentionally not part of the
 // build-time static asset manifest, so serve wwwroot files from disk too.

@@ -38,6 +38,21 @@ public class ArgusUiContractTests
         Assert.Contains("worldCopyJump: false", script);
     }
 
+    [Fact]
+    public void Map_tile_admin_page_is_admin_only_and_accepts_tile_package_uploads()
+    {
+        var page = File.ReadAllText(Path.Combine(RepositoryRoot, "Argus.Web", "Pages", "Admin", "MapTiles.cshtml"));
+        var model = File.ReadAllText(Path.Combine(RepositoryRoot, "Argus.Web", "Pages", "Admin", "MapTiles.cshtml.cs"));
+        var layout = File.ReadAllText(Path.Combine(RepositoryRoot, "Argus.Web", "Pages", "Shared", "_Layout.cshtml"));
+
+        Assert.Contains("enctype=\"multipart/form-data\"", page);
+        Assert.Contains("asp-for=\"TilePackage\"", page);
+        Assert.Contains("Update offline map tiles", page);
+        Assert.Contains("AdministratorOnly", model);
+        Assert.Contains("[Authorize", model);
+        Assert.Contains("asp-page=\"/Admin/MapTiles\"", layout);
+    }
+
     private static string LocateRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

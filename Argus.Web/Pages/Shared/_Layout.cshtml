@@ -26,10 +26,22 @@
                         <li class="nav-item"><a class="nav-link" asp-page="/Nodes">Nodes</a></li>
                         <li class="nav-item"><a class="nav-link" asp-page="/Locations">Locations</a></li>
                         <li class="nav-item"><a class="nav-link" asp-page="/Admin/Settings">Settings</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-page="/Admin/MapTiles">Map data</a></li>
                     </ul>
                     <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle light and dark mode">
                         <span>Light</span><span>Dark</span><i aria-hidden="true"></i>
                     </button>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <form method="post" asp-page="/Logout" class="logout-form">
+                            <span class="identity-chip">@User.Identity.Name</span>
+                            <button class="nav-link logout-button" type="submit">Sign out</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="nav-link" asp-page="/Login">Sign in</a>
+                    }
                 </div>
             </div>
         </nav>

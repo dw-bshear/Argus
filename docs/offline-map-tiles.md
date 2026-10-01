@@ -48,6 +48,10 @@ Do not commit imported tile folders to Git. The repository tracks only `Argus.We
 
 ## Post-install import
 
+Administrators can update offline map data from within Argus after installation. Sign in with an Argus account in the `Administrator` role and open **Map data** from the navigation bar. The in-app importer accepts the same raster XYZ `.zip` package described below and copies the selected zoom folders into the local `/map-tiles/` directory.
+
+The command-line import script remains available for scripted installs, recovery, or environments where administrators prefer to stage the map package before the first web sign-in.
+
 Run the import script on the IIS server after the Argus application files are deployed:
 
 ```powershell

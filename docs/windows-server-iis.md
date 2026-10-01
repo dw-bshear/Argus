@@ -60,3 +60,5 @@ After deploying the application package, run the post-install tile import task:
 ```
 
 Current product requirements are initial zoom level 3 and maximum zoom level 8, which keeps the offline map asset set more manageable than street-level maps. See [offline map tile import](offline-map-tiles.md) for the tile package contract and recommended map-data sources: OpenMapTiles, MapTiler, and Protomaps.
+
+After installation, users in the Argus `Administrator` role can also open **Map data** inside the application and upload the prepared raster XYZ `.zip` package there. The in-app path supports ongoing map updates without adding tile packages to GitHub.
