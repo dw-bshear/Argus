@@ -58,6 +58,20 @@ Run the import script on the IIS server after the Argus application files are de
 
 The script verifies that zoom folders 3 through 8 are present, prints the SHA-256 hash for zip packages, copies the tiles into the IIS-served folder, and reports the imported tile count.
 
+## Where to obtain map data
+
+Argus keeps map data out of GitHub so each organization can choose an appropriate basemap, license, and coverage area. The current import script expects a raster XYZ tile package laid out as `{z}\{x}\{y}.png`. If a provider supplies vector tiles, MBTiles, or PMTiles, export or convert the selected map into raster XYZ tiles before running `Import-ArgusMapTiles.ps1`.
+
+Recommended sources to evaluate:
+
+| Source | Browse/select maps | Typical output | Notes |
+| --- | --- | --- | --- |
+| OpenMapTiles | <https://openmaptiles.org/> | Vector tiles, styles, and self-hosting/export workflows | Good open-source-oriented path for self-hosted maps. Use a style/export pipeline to produce the Argus raster XYZ package for the selected coverage and zoom range. |
+| MapTiler | <https://www.maptiler.com/maps/> | Styled map packages, hosting/server products, and export tooling | Good choice for polished light/dark/topographic styles. Confirm offline/server licensing before production use, then export the selected area/zooms into the Argus import layout. |
+| Protomaps | <https://protomaps.com/> | PMTiles/vector-oriented offline map packages | Good modern offline map source. Argus currently imports raster XYZ folders, so use Protomaps as source data or add PMTiles support before importing directly. |
+
+Do not bulk-download public map tiles from OpenStreetMap, Google, Bing, or similar public tile servers unless their terms explicitly allow the exact offline use. For Argus installs, prefer provider-supported exports, self-hosted generation, or an internally approved tile package.
+
 ## Map behavior before tiles are installed
 
 The `/Map` page still loads Leaflet and Argus location markers even when tiles have not been imported. If the tile requests fail, the page shows a warning that the post-install tile import task is still required.

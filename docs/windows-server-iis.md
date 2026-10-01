@@ -59,4 +59,4 @@ After deploying the application package, run the post-install tile import task:
   -Destination C:\inetpub\Argus\wwwroot\map-tiles
 ```
 
-Current product requirements are initial zoom level 3 and maximum zoom level 8, which keeps the offline map asset set more manageable than street-level maps. See [offline map tile import](offline-map-tiles.md) for the tile package contract.
+Current product requirements are initial zoom level 3 and maximum zoom level 8, which keeps the offline map asset set more manageable than street-level maps. See [offline map tile import](offline-map-tiles.md) for the tile package contract and recommended map-data sources: OpenMapTiles, MapTiler, and Protomaps.

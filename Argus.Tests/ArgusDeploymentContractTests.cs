@@ -36,6 +36,17 @@ public class ArgusDeploymentContractTests
         Assert.Contains("Leaflet", doc);
     }
 
+    [Fact]
+    public void Offline_map_documentation_lists_three_map_data_sources()
+    {
+        var doc = File.ReadAllText(Path.Combine(RepositoryRoot, "docs", "offline-map-tiles.md"));
+
+        Assert.Contains("https://openmaptiles.org/", doc);
+        Assert.Contains("https://www.maptiler.com/maps/", doc);
+        Assert.Contains("https://protomaps.com/", doc);
+        Assert.Contains("raster XYZ", doc);
+    }
+
     private static string LocateRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
