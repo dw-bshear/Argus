@@ -76,6 +76,7 @@ public sealed class EfArgusRepository : IArgusRepository
             .Select(node =>
             {
                 assignments.TryGetValue(node.SolarWindsNodeId, out var assignment);
+                if (assignment?.Location.IsActive == false) assignment = null;
                 annotations.TryGetValue(node.SolarWindsNodeId, out var annotation);
                 return new ManagedNodeRecord(
                     ToDomainNode(node, annotation),

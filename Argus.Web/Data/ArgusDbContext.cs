@@ -23,6 +23,7 @@ public sealed class ArgusDbContext : DbContext
         modelBuilder.Entity<SolarWindsNodeEntity>(entity =>
         {
             entity.HasKey(node => node.SolarWindsNodeId);
+            entity.Property(node => node.SolarWindsNodeId).ValueGeneratedNever();
             entity.Property(node => node.Caption).HasMaxLength(256).IsRequired();
             entity.Property(node => node.IpAddress).HasMaxLength(64).IsRequired();
             entity.Property(node => node.Vendor).HasMaxLength(128);
@@ -68,6 +69,7 @@ public sealed class ArgusDbContext : DbContext
         modelBuilder.Entity<ArgusRoleEntity>(entity =>
         {
             entity.HasKey(role => role.Id);
+            entity.Property(role => role.Id).ValueGeneratedNever();
             entity.Property(role => role.Name).HasMaxLength(80).IsRequired();
             entity.HasIndex(role => role.Name).IsUnique();
         });
@@ -111,7 +113,7 @@ public sealed class SolarWindsNodeEntity
     public NodeStatus Status { get; set; }
     public string? Vendor { get; set; }
     public string? MachineType { get; set; }
-    public DateTimeOffset LastPolledUtc { get; set; }
+    public DateTimeOffset? LastPolledUtc { get; set; }
     public DateTimeOffset LastImportedUtc { get; set; }
 }
 

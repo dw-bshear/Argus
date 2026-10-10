@@ -27,7 +27,7 @@ public class LoginModel(IWebHostEnvironment environment) : PageModel
             return Page();
         }
 
-        var normalizedRole = Role == "Administrator" ? "Administrator" : "Viewer";
+        var normalizedRole = Role switch { "Administrator" => "Administrator", "LocationManager" => "LocationManager", _ => "Viewer" };
         var claims = new[]
         {
             new Claim(ClaimTypes.Name, $"Demo {normalizedRole}"),

@@ -44,7 +44,7 @@ Initial map behavior:
 
 Use SQL Server for production. The recommended pattern is a separate Argus database on the same SQL Server platform used by SolarWinds, not direct writes to the SolarWinds database.
 
-Sprint 1 adds the EF Core model and SQL Server provider. When `ConnectionStrings:DefaultConnection` is present, Argus registers `ArgusDbContext` against SQL Server. When the connection string is absent, the app uses an EF Core in-memory database with demo data for local review.
+`ConnectionStrings:DefaultConnection` or the protected `ConnectionStrings:DefaultConnectionFile` selects SQL Server behind `IArgusRepository`. Only Development permits an absent connection and an in-memory/demo fallback. Production fails startup without SQL and never seeds demo inventory. An explicit Development `Demo:SeedData=true` can seed a dedicated persistent review database.
 
 Current tables/entities:
 
@@ -66,8 +66,8 @@ Current tables/entities:
 - `Roles` seeds Viewer, Location Manager, and Administrator application roles.
 - `Settings` seeds map zoom defaults and SolarWinds integration placeholders.
 
-Initial schema creation currently uses `EnsureCreated` for the MVP scaffold. Before production packaging, this should move to EF Core migrations so schema upgrades are explicit and repeatable.
+Initial schema creation uses the controlled `--initialize-database` setup command, which creates an empty database schema and seeds reference roles/settings before runtime admission. Production startup does not create/patch schema. The package emits an EF-model SQL schema for DBA review. EnsureCreated is not an incremental upgrade engine: existing installations still need DBA-reviewed schema changes and backup/rollback, or a future versioned migration path.
 
 ## Authentication direction
 
-Argus will run in IIS on Windows Server. The preferred production direction is Windows Integrated Authentication or another internal SSO method, with application roles stored in Argus. Most users should be read-only Viewers; Location Managers can edit grouping/friendly fields; Administrators can manage integration and system settings.
+Production targets IIS Windows Integrated Authentication. IIS/ANCM supplies the authenticated principal; request headers and Windows group role claims are not role authorities. Active stored users map to Viewer, Location Manager or Administrator on every request. Unknown/inactive identities are denied, without self-provisioning. Development alone registers cookie-based demo role sign-in. Native Windows/IIS acceptance remains a target-host verification gate; Linux tests verify application admission/role logic and controlled HTTP workflows, not a Windows token exchange.

@@ -17,6 +17,7 @@
     </div>
 </section>
 
+<p class="muted-note">SolarWinds sync: @(Model.LastSync?.Status ?? "Not yet run") · @(Model.LastSync?.FinishedUtc?.ToString("u") ?? "No completed sync") — @(Model.LastSync?.Message ?? "Showing cached inventory.")</p>
 <section class="section-heading">
     <div>
         <p class="eyebrow">At-a-glance status</p>

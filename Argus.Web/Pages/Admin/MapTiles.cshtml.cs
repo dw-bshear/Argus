@@ -30,6 +30,7 @@ public class MapTilesModel(IMapTileImportService tileImportService, IWebHostEnvi
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
+        if (User.Identity?.IsAuthenticated != true || !User.IsInRole("Administrator")) return Forbid();
         if (TilePackage is null)
         {
             ModelState.AddModelError(nameof(TilePackage), "Choose a map tile .zip package to import.");

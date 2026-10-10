@@ -26,6 +26,10 @@ The MVP map contract is:
 
 That gives users a world/regional view at startup and lets them zoom to city/metro-level detail without requiring street-level storage.
 
+Coverage is an asset acceptance gate, not a JavaScript setting. The local lab audit found complete XYZ grids at z3–z6 (64, 256, 1024, 4096 PNGs), but only 494 of 16384 possible z7 tiles and 1836 of 65536 possible z8 tiles. The separately available z3–z6 package contains 5440 files. The application's local set totals 7770 PNGs; **it is not a complete world z3–z8 tile package**. Validate imagery quality, license/attribution and each required region before accepting higher-zoom coverage. Do not synthesize/upscale lower-zoom tiles and describe them as detailed map data. The app shows a coverage warning when a tile is absent.
+
+The current browser requests `.png` URLs. Use PNG raster XYZ packages for the deployed basemap. Importers may accept other raster extensions, but importing JPEG/WebP alone does not make those assets render at the fixed PNG URL. A zoom-folder/count check proves neither geographic completeness nor license suitability.
+
 ## Package separation
 
 A normal Argus release package should look like:

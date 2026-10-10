@@ -39,7 +39,7 @@ public sealed record SolarWindsNode(
     public string? FriendlyName { get; init; }
     public string? Vendor { get; init; }
     public string? MachineType { get; init; }
-    public DateTimeOffset LastPolledUtc { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? LastPolledUtc { get; init; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(FriendlyName)
         ? Caption
@@ -97,6 +97,7 @@ public static class LocationHealthCalculator
         var down = location.Nodes.Count(node => node.CountsAsDown);
         var health = up switch
         {
+            0 when down == 0 => LocationHealth.Unknown,
             0 when down == total => LocationHealth.Red,
             var count when count == total => LocationHealth.Green,
             _ => LocationHealth.Yellow
