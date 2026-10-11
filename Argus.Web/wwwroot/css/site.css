@@ -134,6 +134,43 @@ code { color: var(--brand-strong); }
 .popup-ok { color: var(--green); font-weight: 800; }
 .site-footer { color: var(--muted); border-top: 1px solid var(--line); padding: 1rem 0; }
 
+.inventory-workspace, .inventory-panel { min-width: 0; max-width: 100%; }
+html[data-inventory-pending] .inventory-workspace { visibility: hidden; }
+.inventory-panel[hidden] { display: none !important; }
+.inventory-tabs { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.inventory-tabs button { background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: .75rem; padding: .65rem 1rem; font-weight: 750; }
+.inventory-tabs button[aria-selected="true"] { background: var(--surface-strong); color: var(--brand-strong); border-color: var(--brand); }
+.inventory-tabs button:focus-visible, .inventory-panel:focus-visible, .inventory-workspace summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+.inventory-heading { margin: 1rem 0; }
+.inventory-heading h2 { font-size: 1.4rem; }
+.inventory-heading p { margin-bottom: .5rem; }
+.inventory-location-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 1rem; }
+.inventory-workspace .panel-card { padding: 1rem; min-width: 0; }
+.inventory-workspace h3 { font-size: 1.1rem; }
+.inventory-location-editor { margin-top: 1rem; }
+.inventory-disclosure { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.inventory-workspace summary { cursor: pointer; color: var(--text); font-weight: 700; }
+.inventory-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; gap: .75rem; margin-top: .85rem; }
+.inventory-form label { display: grid; gap: .3rem; min-width: 0; font-weight: 650; }
+.inventory-form input, .inventory-form select, .inventory-form textarea { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface-strong); color: var(--text); padding: .5rem .6rem; }
+.inventory-form textarea { resize: vertical; }
+.inventory-form .inventory-checkbox { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; }
+.inventory-form input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--brand); }
+.inventory-form .button-link { padding: .55rem .8rem; justify-self: start; font-size: .88rem; }
+.inventory-form button:disabled { opacity: .5; cursor: not-allowed; }
+.inventory-node-table td { vertical-align: top; overflow-wrap: anywhere; }
+.inventory-node-editor { min-width: 160px; max-width: 380px; }
+.inventory-node-editor[open] { min-width: min(300px, 70vw); }
+.inventory-node-editor p { margin: .65rem 0; }
+.inventory-node-form { grid-template-columns: minmax(0, 1fr); }
+.inventory-node-form + .inventory-node-form { border-top: 1px solid var(--line); padding-top: .75rem; }
+
+@media (max-width: 600px) {
+  .inventory-tabs button { flex: 1; padding: .6rem; }
+  .inventory-workspace .location-row { grid-template-columns: auto minmax(0, 1fr); }
+  .inventory-workspace .location-row small { grid-column: 2; }
+}
+
 @media (max-width: 850px) {
   .hero-panel, .leaflet-map-shell { grid-template-columns: 1fr; }
   .section-heading { align-items: start; flex-direction: column; }

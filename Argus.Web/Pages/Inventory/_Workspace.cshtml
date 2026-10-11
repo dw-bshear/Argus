@@ -1,0 +1,26 @@
+@model Argus.Web.Pages.LocationsModel
+<script>
+    // Hashes are client-only. Conceal a mismatched server panel until activation.
+    if (/^#(?:inventory-)?(?:locations|nodes)$/.test(window.location.hash))
+        document.documentElement.dataset.inventoryPending = 'true';
+</script>
+<section class="page-header">
+    <p class="eyebrow">Organization workspace</p>
+    <h1>Network Inventory</h1>
+    <p>Organize imported SolarWinds nodes into local locations. SolarWinds identity and status remain read-only.</p>
+</section>
+<div class="inventory-workspace" data-inventory-tabs>
+    <div class="inventory-tabs" role="tablist" aria-label="Network Inventory">
+        <button type="button" id="inventory-tab-locations" role="tab" aria-controls="inventory-locations" aria-selected="@(Model.SelectedTab == "locations" ? "true" : "false")" tabindex="@(Model.SelectedTab == "locations" ? 0 : -1)" data-inventory-tab="locations">Locations</button>
+        <button type="button" id="inventory-tab-nodes" role="tab" aria-controls="inventory-nodes" aria-selected="@(Model.SelectedTab == "nodes" ? "true" : "false")" tabindex="@(Model.SelectedTab == "nodes" ? 0 : -1)" data-inventory-tab="nodes">SolarWinds Nodes</button>
+    </div>
+    <section id="inventory-locations" class="inventory-panel" role="tabpanel" aria-labelledby="inventory-tab-locations" tabindex="0" hidden="@(Model.SelectedTab != "locations")">
+        @if (Model.SelectedTab == "locations") { <div asp-validation-summary="All" class="text-danger" role="alert"></div> }
+        <partial name="Inventory/_Locations" model="Model" />
+    </section>
+    <section id="inventory-nodes" class="inventory-panel" role="tabpanel" aria-labelledby="inventory-tab-nodes" tabindex="0" hidden="@(Model.SelectedTab != "nodes")">
+        @if (Model.SelectedTab == "nodes") { <div asp-validation-summary="All" class="text-danger" role="alert"></div> }
+        <partial name="Inventory/_Nodes" model="Model" />
+    </section>
+    <noscript><p class="muted-note">JavaScript is disabled. <a asp-page="/Inventory" asp-route-tab="locations">Open Locations</a> or <a asp-page="/Inventory" asp-route-tab="nodes">open SolarWinds Nodes</a>.</p></noscript>
+</div>

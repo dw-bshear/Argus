@@ -1,0 +1,55 @@
+@model Argus.Web.Pages.LocationsModel
+<header class="inventory-heading">
+    <h2>SolarWinds Nodes</h2>
+    <p class="muted-note">Review imported inventory, assign locations and maintain local friendly names and notes.</p>
+    <p><strong>Unassigned nodes: @Model.Nodes.Count(x => x.LocationName == null)</strong> <span class="muted-note">— listed first for review.</span></p>
+</header>
+@if (Model.Nodes.Count == 0) { <p class="muted-note">No imported nodes yet.</p> }
+<div class="table-card">
+    <table class="argus-table inventory-node-table">
+        <caption class="visually-hidden">SolarWinds node inventory; unassigned nodes first</caption>
+        <thead>
+            <tr><th scope="col">Display name</th><th scope="col">SolarWinds caption</th><th scope="col">IP address</th><th scope="col">Status</th><th scope="col">Argus location</th><th scope="col">@(Model.CanManage ? "Manage" : "Details")</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Nodes)
+        {
+            var statusClass = item.Node.Status.ToString().ToLowerInvariant();
+            <tr>
+                <td>@item.Node.DisplayName</td>
+                <td><code>@item.Node.Caption</code></td>
+                <td>@item.Node.IpAddress</td>
+                <td><span class="pill @statusClass">@item.Node.Status</span></td>
+                <td>@(item.LocationName ?? "Unassigned")</td>
+                <td>
+                    <details class="inventory-node-editor" open="@(Model.EditingNodeId == item.Node.SolarWindsNodeId)">
+                        <summary>@(Model.CanManage ? "Edit local details" : "View details")<span class="visually-hidden"> for @item.Node.DisplayName</span></summary>
+                        <p class="muted-note">SolarWinds ID: @item.Node.SolarWindsNodeId</p>
+                        @if (Model.CanManage)
+                        {
+                            <form method="post" asp-page="/Inventory" asp-page-handler="Assign" class="inventory-form inventory-node-form">
+                                <input name="nodeId" value="@item.Node.SolarWindsNodeId" type="hidden" />
+                                <label>Location <select name="locationId" required>
+                                    <option value="" selected="@(item.LocationName == null)" disabled>Choose an active location</option>
+                                    @foreach (var location in Model.Locations.Where(x => x.IsActive))
+                                    {
+                                        <option value="@location.Id" selected="@(location.Name == item.LocationName)">@location.Name</option>
+                                    }
+                                </select></label>
+                                <button type="submit" class="button-link" disabled="@(!Model.Locations.Any(x => x.IsActive))">Assign node</button>
+                            </form>
+                            <form method="post" asp-page="/Inventory" asp-page-handler="Annotate" class="inventory-form inventory-node-form">
+                                <input name="nodeId" value="@item.Node.SolarWindsNodeId" type="hidden" />
+                                <label>Friendly name <input name="friendlyName" value="@item.Node.FriendlyName" maxlength="256" /></label>
+                                <label>Notes <textarea name="notes" maxlength="2000" rows="2">@item.Notes</textarea></label>
+                                <button type="submit" class="button-link">Save annotations</button>
+                            </form>
+                        }
+                        else { <p>@(string.IsNullOrWhiteSpace(item.Notes) ? "No local notes." : item.Notes)</p> }
+                    </details>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

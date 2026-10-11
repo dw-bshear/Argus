@@ -1,0 +1,9 @@
+@page
+@model Argus.Web.Pages.InventoryModel
+@{
+    ViewData["Title"] = "Network Inventory";
+}
+<partial name="Inventory/_Workspace" model="Model" />
+@section Scripts {
+    <script src="~/js/inventory-tabs.js" asp-append-version="true"></script>
+}
