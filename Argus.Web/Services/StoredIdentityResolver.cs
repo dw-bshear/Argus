@@ -6,18 +6,12 @@ public sealed class StoredIdentityResolver(ArgusDbContext db)
 {
     public async Task<ClaimsPrincipal> ResolveAsync(ClaimsPrincipal principal)
     {
-        var identity = principal.Identity;
-        if (identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(identity.Name)) return new ClaimsPrincipal(new ClaimsIdentity());
-        var key = identity.Name.Trim().ToUpperInvariant();
-        var user = await db.Users.AsNoTracking().Include(x => x.Role).SingleOrDefaultAsync(x => x.UserKey.ToUpper() == key && x.IsActive);
-        // Never inherit Windows group role claims; the Argus database is the role authority.
-        var claims = new List<Claim> { new(ClaimTypes.Name, identity.Name) };
-        var role = user?.Role.Name switch { "Viewer" => "Viewer", "Location Manager" => "LocationManager", "Administrator" => "Administrator", _ => null };
-        if (role is not null)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role));
-            claims.Add(new Claim("argus:admitted", "true"));
-        }
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, identity.AuthenticationType));
+        var anonymous = new ClaimsPrincipal(new ClaimsIdentity());
+        if (principal.Identity?.IsAuthenticated != true || !int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return anonymous;
+        var stamp = principal.FindFirstValue("argus:stamp");
+        if (string.IsNullOrEmpty(stamp)) return anonymous;
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.IsActive && !x.DirectoryDisabled);
+        if (user is null || user.SecurityStamp != stamp || AccountService.RoleName(user.RoleId) is null) return anonymous;
+        return AccountService.Principal(user);
     }
 }

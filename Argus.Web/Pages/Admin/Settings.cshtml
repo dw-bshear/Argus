@@ -5,15 +5,21 @@
 }
 
 <section class="page-header">
-    <p class="eyebrow">Administration</p>
     <h1>Settings</h1>
-    <p>Configuration targets for SolarWinds, SQL Server, IIS, roles, and offline map assets.</p>
+    @if (Model.Notice is not null) { <p role="status">@Model.Notice</p> }
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" id="settings-tab-integration" data-settings-tab="settings-integration">Integration</button>
+        <button type="button" role="tab" id="settings-tab-users" data-settings-tab="settings-users">User Management</button>
+        <button type="button" role="tab" id="settings-tab-directory" data-settings-tab="settings-directory">Directory / LDAP</button>
+        <button type="button" role="tab" id="settings-tab-general" data-settings-tab="settings-general">General</button>
+    </div>
 </section>
 
-<div class="settings-grid">
-    <section class="panel-card">
+<div class="settings-grid admin-settings-grid" data-settings-initial-panel="@Model.ActiveSection" data-settings-force-panel="@(ViewContext.ModelState.IsValid ? "false" : "true")">
+    <section class="panel-card" id="settings-integration" data-settings-panel>
         <h2>SolarWinds connection</h2>
-        <p>Argus reads node/status inventory only. Credentials are supplied through protected host configuration, never this form. An environment endpoint overrides the saved endpoint. Scheduled polling requires SolarWinds__Enabled=true.</p>
+
         <div asp-validation-summary="All" class="text-danger"></div>
         <form method="post" asp-page-handler="Integration" class="tile-import-form">
             <label>SolarWinds SWIS query endpoint <input name="endpoint" value="@Model.Endpoint" placeholder="https://solarwinds.example.com:17774/SolarWinds/InformationService/v3/Json/Query" required /></label>
@@ -21,30 +27,34 @@
             <button type="submit" class="button-link">Save integration</button>
         </form>
         <form method="post" asp-page-handler="Sync"><button type="submit" class="button-link">Sync now</button></form>
+        <details class="setup-help">
+            <summary>Connection help</summary>
+            <p>Credentials are managed on the server. Host configuration overrides the saved endpoint. Enable scheduled polling with <code>SolarWinds__Enabled=true</code>.</p>
+        </details>
         <h3>Recent sync runs</h3>
         @foreach (var run in Model.Runs) { <p>@run.StartedUtc.ToString("u") — @run.Status · @run.ImportedNodeCount nodes · @run.Message</p> }
     </section>
+    <partial name="_UserManagement" model="Model" />
+    <partial name="_DirectorySettings" model="Model" />
+    <div id="settings-general" data-settings-panel>
     <section class="panel-card">
         <h2>SQL Server</h2>
-        <p>Production deployments can point Argus at the same SQL Server infrastructure used by SolarWinds, using a separate Argus database.</p>
-        <code>ConnectionStrings:DefaultConnection</code>
-    </section>
-    <section class="panel-card">
-        <h2>Roles</h2>
-        <ul class="check-list">
-            <li><strong>Viewer:</strong> read-only WAN status access for most users</li>
-            <li><strong>Location Manager:</strong> group nodes and edit friendly fields</li>
-            <li><strong>Administrator:</strong> manage system settings and integrations</li>
-        </ul>
+        <details class="setup-help">
+            <summary>Database configuration</summary>
+            <p>Managed on the server with <code>ConnectionStrings:DefaultConnection</code>. Use a separate Argus database.</p>
+        </details>
     </section>
     <section class="panel-card">
         <h2>Appearance</h2>
-        <p>Users can switch between light and dark modes. The preference is saved in the browser for now and can later be stored per account.</p>
+
         <button class="button-link" type="button" data-theme-toggle>Toggle theme</button>
     </section>
     <section class="panel-card accent">
         <h2>Offline map data</h2>
-        <p>Administrators can import or replace post-install raster XYZ map tile packages without storing large map data in GitHub.</p>
+
         <a class="button-link" asp-page="/Admin/MapTiles">Update offline map tiles</a>
     </section>
+    </div>
 </div>
+@section Scripts { <script src="~/js/settings-access.js" asp-append-version="true"></script> }
+@section Styles { <link rel="stylesheet" href="~/css/settings-access.css" asp-append-version="true" /> }

@@ -24,8 +24,12 @@
                         <li class="nav-item"><a class="nav-link" asp-page="/Index">Dashboard</a></li>
                         <li class="nav-item"><a class="nav-link" asp-page="/Map">Map</a></li>
                         <li class="nav-item"><a class="nav-link" asp-page="/Inventory">Network Inventory</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Admin/Settings">Settings</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Admin/MapTiles">Map data</a></li>
+                        @if (User.IsInRole("Administrator"))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Admin/Settings">Settings</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-page="/Admin/MapTiles">Map data</a></li>
+                        }
+                        <li class="nav-item"><a class="nav-link" asp-page="/Account/Password">Account</a></li>
                     </ul>
                     <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle light and dark mode">
                         <span>Light</span><span>Dark</span><i aria-hidden="true"></i>
@@ -52,7 +56,7 @@
     </div>
 
     <footer class="site-footer">
-        <div class="app-container">Argus &copy; 2026 — WAN location health at a glance.</div>
+        <div class="app-container">Argus &copy; 2026</div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

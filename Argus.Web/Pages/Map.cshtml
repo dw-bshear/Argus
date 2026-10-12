@@ -6,14 +6,13 @@
 
 @section Styles {
     <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/maplibre/maplibre-gl.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/leaflet.markercluster/MarkerCluster.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/leaflet.markercluster/MarkerCluster.Default.css" asp-append-version="true" />
 }
 
 <section class="page-header">
-    <p class="eyebrow">Offline map</p>
-    <h1>Global WAN map</h1>
-    <p>Use the map to move from a regional WAN view into individual site status. Nearby locations cluster together until the view is close enough to separate them.</p>
+    <h1>Map</h1>
 </section>
 
 <div class="leaflet-map-shell map-fullscreen-card">
@@ -36,5 +35,8 @@
 @section Scripts {
     <script src="~/lib/leaflet/leaflet.js" asp-append-version="true"></script>
     <script src="~/lib/leaflet.markercluster/leaflet.markercluster.js" asp-append-version="true"></script>
+    <script src="~/lib/maplibre/maplibre-gl.js" asp-append-version="true"></script>
+    <script src="~/lib/maplibre/leaflet-maplibre-gl.js" asp-append-version="true"></script>
+    <script src="~/lib/pmtiles/pmtiles.js" asp-append-version="true"></script>
     <script src="~/js/argus-map.js" asp-append-version="true"></script>
 }

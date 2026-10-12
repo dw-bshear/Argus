@@ -8,17 +8,18 @@ This repository contains a tested ASP.NET Core/Razor Pages preview implementatio
 
 - Dashboard showing green/yellow/red WAN location rollups
 - SolarWinds-style node inventory with local friendly display names
-- Location Manager create/edit/disable, assignment and annotation workflows with a visible unassigned queue
+- User create/edit/disable, assignment and annotation workflows with a visible unassigned queue
 - Offline map at initial zoom 3 and maximum zoom 8 (approved raster tiles imported separately)
 - Leaflet-based map page with local tile URL support and clustered WAN location markers
 - Light/dark mode toggle stored in the browser
 - Tested domain logic for node health rollups, friendly names, map defaults, and role permissions
 - EF Core persistence model for Argus-owned data: locations, assignments, node annotations, roles, users, settings, and sync runs
 - Configurable read-only SWIS import with cached inventory, sanitized sync history, manual sync and opt-in polling
-- Production IIS Windows identity mapped to active database users/roles; Development-only demo role sign-in
+- Standalone username/password login in both environments, hashed local accounts, database-revalidated cookies and Settings User Management
+- Configurable AD/LDAP paged import and stored-directory-identity login; imported users start disabled View pending activation
 - Reproducible Windows/IIS package with generated SQL schema, installation helper, checklist and checksums
 
-Only Development can use an in-memory/demo fallback. Production requires SQL Server and never offers demo sign-in or demo inventory. Configure `ConnectionStrings:DefaultConnection` or an ACL-protected `ConnectionStrings:DefaultConnectionFile`. Initialize an empty schema with `--initialize-database` using a separate setup identity before starting runtime. This initial-schema path does not migrate older databases.
+Only Development can use an in-memory/demo fallback. Production requires SQL Server and never offers demo sign-in or demo inventory. Configure `ConnectionStrings:DefaultConnection` or an ACL-protected `ConnectionStrings:DefaultConnectionFile`. Initialize an empty schema with `--initialize-database` using a separate setup identity before starting runtime. Existing databases require the privileged versioned [credential upgrade 002](docs/sql/002-credential-access.sql) and [runtime grants](docs/sql/002-runtime-grants.sql), not runtime schema patching. Production also requires a persistent `Authentication:KeyRingPath` outside app/source paths. First provisioning of `admin` outside Development additionally requires a unique initial password through `Authentication:InitialAdminPasswordFile` (preferred) or trusted `Authentication:InitialAdminPassword` configuration; there is no Production default. Existing `admin` accounts are preserved and need no initial-password setting on restart. Only Development defaults to the preview `admin` / `password1234` credential.
 
 ## Intended deployment target
 
@@ -28,9 +29,9 @@ Argus is being built for a Windows Server/IIS environment. Production persistenc
 
 Argus is expected to serve mostly read-only users plus a smaller group of users who manage node grouping data.
 
-- **Viewer** — read-only access to dashboards, node summaries, and maps.
-- **Location Manager** — can create WAN locations, assign imported SolarWinds nodes, add friendly names, and maintain map coordinates.
-- **Administrator** — can manage system settings, SolarWinds integration and map imports. Database connections and stored user/role provisioning are host/DBA-controlled, not browser-editable.
+- **View** — read-only access to dashboards, node summaries, and maps.
+- **User** — can create WAN locations, assign imported SolarWinds nodes, add friendly names, and maintain map coordinates.
+- **Administrator** — can manage system settings, SolarWinds integration and map imports. User/role management and AD/LDAP import are in Settings. Database connectivity remains host/DBA-controlled.
 
 ## Health rollup rules
 
@@ -48,15 +49,18 @@ dotnet test
 dotnet run --project Argus.Web/Argus.Web.csproj --urls http://127.0.0.1:5088 --environment Development
 ```
 
-To run against SQL Server, provide a connection string through configuration or environment variables. Example shape:
+To run against SQL Server, provide a connection string through configuration or environment variables. For fresh non-Development initialization, also provision an ACL-protected initial-password file outside the app/repository; omit that setting once `admin` exists. Example configuration shape (use a separate privileged setup identity for initialization):
 
 ```powershell
-$env:ConnectionStrings__DefaultConnectionFile="C:\ProgramData\Argus\runtime-sql.txt"
+$env:ConnectionStrings__DefaultConnectionFile="C:\ProgramData\Argus\setup-sql.txt"
+$env:Authentication__InitialAdminPasswordFile="C:\ProgramData\Argus\initial-admin-password.txt"
 dotnet run --project .\Argus.Web\Argus.Web.csproj -- --initialize-database
+Remove-Item Env:\Authentication__InitialAdminPasswordFile
 ```
 
 ## Documentation
 
+- [Credential login, user management and AD/LDAP](docs/credential-access.md)
 - [Architecture notes](docs/architecture.md)
 - [Windows Server/IIS deployment notes](docs/windows-server-iis.md)
 - [Offline map tile import](docs/offline-map-tiles.md)
@@ -64,8 +68,8 @@ dotnet run --project .\Argus.Web\Argus.Web.csproj -- --initialize-database
 
 ## Verification boundaries
 
-Linux validates SQL persistence, application role guards, authenticated HTTP workflows and a controlled HTTPS SWIS-shaped endpoint. Native Windows Server/IIS token handling and a real SolarWinds endpoint still require target validation. Local map data must be audited for actual geographical coverage; folders at zooms 7/8 do not by themselves prove complete detailed coverage. See the deployment checklist before promotion.
+Linux validates SQL persistence, application role guards, authenticated HTTP workflows and a controlled HTTPS SWIS-shaped endpoint. Native Windows Server/IIS deployment, actual enterprise AD TLS/UAC/GUID behavior and a real SolarWinds endpoint still require target validation. An isolated real OpenLDAP fixture validates application search/import/bind, not enterprise AD acceptance. Local map data must be audited for actual geographical coverage; folders at zooms 7/8 do not by themselves prove complete detailed coverage. See the deployment checklist before promotion.
 
 ```bash
-python3 tools/package-windows.py --output ./artifacts/windows --version 2026.0.1
+python3 tools/package-windows.py --output ./artifacts/windows --version 2026.0.2
 ```

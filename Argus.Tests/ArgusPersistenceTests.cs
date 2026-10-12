@@ -15,8 +15,8 @@ public class ArgusPersistenceTests
         await ArgusDbSeeder.SeedAsync(db);
 
         Assert.Equal(3, await db.Roles.CountAsync());
-        Assert.Contains(await db.Roles.ToListAsync(), role => role.Name == "Viewer" && role.CanManageLocations == false);
-        Assert.Contains(await db.Roles.ToListAsync(), role => role.Name == "Location Manager" && role.CanManageLocations);
+        Assert.Contains(await db.Roles.ToListAsync(), role => role.Name == "View" && role.CanManageLocations == false);
+        Assert.Contains(await db.Roles.ToListAsync(), role => role.Name == "User" && role.CanManageLocations);
         Assert.NotNull(await db.Settings.SingleOrDefaultAsync(setting => setting.Key == ArgusSettingKeys.MapInitialZoom));
         Assert.Equal("3", (await db.Settings.SingleAsync(setting => setting.Key == ArgusSettingKeys.MapInitialZoom)).Value);
         Assert.Equal("8", (await db.Settings.SingleAsync(setting => setting.Key == ArgusSettingKeys.MapMaximumZoom)).Value);

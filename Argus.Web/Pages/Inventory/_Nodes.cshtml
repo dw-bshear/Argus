@@ -1,8 +1,7 @@
 @model Argus.Web.Pages.LocationsModel
 <header class="inventory-heading">
     <h2>SolarWinds Nodes</h2>
-    <p class="muted-note">Review imported inventory, assign locations and maintain local friendly names and notes.</p>
-    <p><strong>Unassigned nodes: @Model.Nodes.Count(x => x.LocationName == null)</strong> <span class="muted-note">— listed first for review.</span></p>
+    <p><strong>Unassigned nodes: @Model.Nodes.Count(x => x.LocationName == null)</strong></p>
 </header>
 @if (Model.Nodes.Count == 0) { <p class="muted-note">No imported nodes yet.</p> }
 <div class="table-card">

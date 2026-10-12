@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const events = {};
+const input = { files: [{size: 1.5 * 1024 ** 3}], setCustomValidity(message) { this.message=message; }, reportValidity() { this.reported=true; }, addEventListener(name,callback) { events[name]=callback; } };
+const form = { dataset: {uploadLimit: String(512 * 1024 ** 2)}, querySelector() {return input;}, addEventListener(name,callback) {events[name]=callback;} };
+vm.runInNewContext(fs.readFileSync('Argus.Web/wwwroot/js/map-upload.js','utf8'), {document: {querySelectorAll() {return [form];}}});
+let prevented = false;
+events.submit({preventDefault() {prevented=true;}});
+assert.equal(prevented,true); assert.match(input.message,/512 MiB/); assert.equal(input.reported,true);
+input.files=[{size:1024}]; events.change(); assert.equal(input.message,'');
+prevented=false; events.submit({preventDefault() {prevented=true;}}); assert.equal(prevented,false);
+console.log('PASS oversized 1.5GiB file blocked before POST; valid selection clears error');

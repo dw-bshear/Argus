@@ -6,6 +6,8 @@ annotation timestamps. Run the default mode ONLY against a disposable datastore;
 use --read-only against user-facing review data. Never prints secrets.
 """
 import argparse
+import json
+from pathlib import Path
 import http.cookiejar
 from html.parser import HTMLParser
 import urllib.error
@@ -84,12 +86,12 @@ class Client:
             response = error
         return response.status, response.headers, response.read().decode('utf-8', errors='replace')
 
-    def login(self, role):
+    def login(self, username, password):
         status, _, html = self.request('/Login')
         assert status == 200, f'Login GET: {status}'
         token = next(f['fields']['__RequestVerificationToken'] for f in Markup(html).forms if '__RequestVerificationToken' in f['fields'])
-        status, _, _ = self.request('/Login', {'Role': role, '__RequestVerificationToken': token})
-        assert status == 302, f'{role} login: {status}'
+        status, _, _ = self.request('/Login', {'Username': username, 'Password': password, '__RequestVerificationToken': token})
+        assert status == 302, f'Credential login: {status}'
 
 
 def panel(html, expected):
@@ -104,16 +106,17 @@ def panel(html, expected):
     return markup
 
 
-def run(base, read_only=False):
+def run(base, read_only=False, credentials=None):
+    assert credentials is not None, 'Credential matrix required'
     anonymous = Client(base)
     for route in ('/Inventory', '/Nodes', '/Locations'):
         status, headers, _ = anonymous.request(route)
         assert status == 302 and '/Login' in headers['Location'], f'Anonymous {route}: {status}'
     print('PASS anonymous inventory/legacy routes require sign-in')
 
-    for role in ('Viewer', 'LocationManager', 'Administrator'):
+    for role in ('View', 'User', 'Administrator'):
         client = Client(base)
-        client.login(role)
+        client.login(credentials[role]['username'], credentials[role]['password'])
         for route, expected in (('/Inventory', 'locations'), ('/Inventory?tab=nodes', 'nodes'), ('/Inventory?tab=locations', 'locations'), ('/Inventory?tab=invalid', 'locations')):
             status, _, html = client.request(route)
             assert status == 200, f'{role} {route}: {status}'
@@ -125,14 +128,14 @@ def run(base, read_only=False):
         status, _, html = client.request('/Inventory?tab=nodes')
         markup = panel(html, 'nodes')
         handlers = [f for f in markup.forms if 'handler=' in f['action']]
-        if role == 'Viewer':
-            assert not handlers, 'Viewer must not see management forms'
+        if role == 'View':
+            assert not handlers, 'View must not see management forms'
             token = next(f['fields']['__RequestVerificationToken'] for f in markup.forms if '__RequestVerificationToken' in f['fields'])
             for route in ('/Inventory', '/Locations'):
                 for handler in ('Assign', 'Annotate', 'SaveLocation'):
                     status, headers, _ = client.request(f'{route}?handler={handler}', {'__RequestVerificationToken': token, 'nodeId': '42', 'locationId': '-1', 'name': 'Forged'})
-                    assert status == 302 and '/AccessDenied' in headers['Location'], f'Viewer {route}/{handler}: {status}'
-            print('PASS Viewer sees inventory without controls; canonical/legacy writes denied')
+                    assert status == 302 and '/AccessDenied' in headers['Location'], f'View {route}/{handler}: {status}'
+            print('PASS View sees inventory without controls; canonical/legacy writes denied')
         else:
             # Both semantic validation and model-binding errors must keep Nodes visible.
             token = handlers[0]['fields']['__RequestVerificationToken']
@@ -157,7 +160,8 @@ def run(base, read_only=False):
                 status, _, html = client.request(headers['Location'])
                 saved = panel(html, 'locations')
                 edit = next(f for f in saved.forms if 'handler=SaveLocation' in f['action'] and f['fields'].get('name') == probe_name)
-                assert edit['fields']['latitude'] == '12.5' and edit['fields']['longitude'] == '-45.5'
+                from decimal import Decimal
+                assert Decimal(edit['fields']['latitude']) == Decimal('12.5') and Decimal(edit['fields']['longitude']) == Decimal('-45.5')
                 edited = edit['fields'] | {'name': probe_name + ' edited', 'description': 'Verified update'}
                 edited.pop('active')
                 status, headers, _ = client.request('/Inventory?handler=SaveLocation', edited)
@@ -170,7 +174,7 @@ def run(base, read_only=False):
                 assert 'active' not in readback['fields'], 'Disable must persist'
                 print(f'PASS {role} create/edit/disable location lifecycle readback')
                 for handler, expected in (('Assign', 'nodes'), ('Annotate', 'nodes'), ('SaveLocation', 'locations')):
-                    form = next(f for f in handlers if f'handler={handler}' in f['action'] and (handler != 'Assign' or f['fields'].get('locationId')) and (handler != 'Annotate' or f['fields'].get('friendlyName')) and (handler != 'SaveLocation' or 'id' in f['fields']))
+                    form = next(f for f in handlers if f'handler={handler}' in f['action'] and (handler != 'Assign' or f['fields'].get('locationId')) and (handler != 'SaveLocation' or 'id' in f['fields']))
                     for route in ('/Inventory', '/Locations'):
                         status, headers, _ = client.request(f'{route}?handler={handler}', form['fields'])
                         assert status == 302, f'{role} successful {handler}: {status}'
@@ -195,7 +199,8 @@ def run(base, read_only=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--base-url', default='http://127.0.0.1:5091')
+    parser.add_argument('--base-url', default='http://127.0.0.1:5092')
     parser.add_argument('--read-only', action='store_true', help='Only reads, denied writes and invalid posts; safe against review data')
+    parser.add_argument('--credentials-file', type=Path, required=True, help='Protected JSON with username/password per View/User/Administrator; never role-selects')
     args = parser.parse_args()
-    run(args.base_url, args.read_only)
+    run(args.base_url, args.read_only, json.loads(args.credentials_file.read_text()))

@@ -125,6 +125,6 @@ public class NetworkInventoryTests
     private static ArgusDbContext Context() => new(new DbContextOptionsBuilder<ArgusDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
     private static LocationsModel Page(ArgusDbContext db, IArgusRepository repository) => new(repository, db, new LocationManagementService(db, repository))
     {
-        PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Role, "LocationManager") }, "Test")) } }
+        PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Role, "User") }, "Test")) } }
     };
 }

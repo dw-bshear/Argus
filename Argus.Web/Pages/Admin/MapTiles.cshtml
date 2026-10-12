@@ -5,28 +5,33 @@
 }
 
 <section class="page-header">
-    <p class="eyebrow">Administration</p>
     <h1>Update offline map tiles</h1>
-    <p>Import a raster XYZ tile package after installation without adding large map files to the Argus GitHub repository.</p>
 </section>
 
 <div class="settings-grid admin-map-tiles">
-    <section class="panel-card accent">
-        <h2>Current import target</h2>
-        <p>Argus serves imported tiles from the local web root using the Leaflet URL pattern below.</p>
-        <dl class="settings-summary">
-            <div>
-                <dt>Tile URL</dt>
-                <dd><code>/map-tiles/{z}/{x}/{y}.png</code></dd>
-            </div>
-            <div>
-                <dt>Server folder</dt>
-                <dd><code>@Model.TileDestinationPath</code></dd>
-            </div>
-        </dl>
-        <p class="muted-note">Only users in the Argus Administrator role can upload and replace offline map data.</p>
+    <section class="panel-card">
+        <h2>PMTiles archive</h2>
+        <p class="muted-note">Protomaps v4 vector or raster PNG, JPEG or WebP · maximum @(Model.PmTilesUploadLimit / 1024 / 1024) MiB.</p>
+        @if (Model.ActiveArchive is { } active)
+        {
+            <p>Active: @active.TileType · zoom @active.MinZoom–@active.MaxZoom</p>
+            <form method="post" asp-page-handler="RasterZip"><button class="button-link" type="submit">Use existing ZIP tiles</button></form>
+        }
+        else
+        {
+            <p class="muted-note">Using existing raster ZIP tiles.</p>
+        }
+        <form method="post" asp-page-handler="PmTiles" enctype="multipart/form-data" class="tile-import-form" data-upload-limit="@Model.PmTilesUploadLimit">
+            <label asp-for="PmTilesPackage">Archive (.pmtiles)
+                <input asp-for="PmTilesPackage" type="file" accept=".pmtiles" />
+                <span asp-validation-for="PmTilesPackage" class="text-danger"></span>
+            </label>
+            <button class="button-link" type="submit">Upload and activate</button>
+        </form>
+        <details class="setup-help"><summary>Activation details</summary>
+            <p>Validated uploads activate after staging completes. Existing ZIP tiles and previous archives are retained. The map reads the archive directly from Argus using byte ranges; no separate map server is needed.</p>
+        </details>
     </section>
-
     <section class="panel-card">
         <h2>Import tile package</h2>
 
@@ -35,6 +40,7 @@
             <div class="status-message success">@message</div>
         }
 
+        <p class="muted-note">Import replaces ZIP tiles for the selected zoom range; an active PMTiles archive stays selected.</p>
         <form method="post" enctype="multipart/form-data" class="tile-import-form">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <label asp-for="TilePackage">
@@ -55,14 +61,26 @@
             </div>
             <button class="button-link" type="submit">Update offline map tiles</button>
         </form>
+        <details class="setup-help">
+            <summary>Storage details</summary>
+            <dl class="settings-summary">
+                <div><dt>Tile URL</dt><dd><code>/map-tiles/{z}/{x}/{y}.png</code></dd></div>
+                <div><dt>Server folder</dt><dd><code>@Model.TileDestinationPath</code></dd></div>
+            </dl>
+        </details>
     </section>
 </div>
 
-<section class="panel-card map-import-guidance">
-    <h2>Package requirements</h2>
+<details class="panel-card map-import-guidance setup-help">
+    <summary>Package requirements</summary>
+    <p>Vector archives require the Protomaps Basemap v4 schema; styles, fonts and sprites are included locally. OpenMapTiles and other MVT schemas are not supported.</p>
     <ul class="check-list">
         <li>Upload a .zip containing raster XYZ folders such as <code>3/2/3.png</code>.</li>
         <li>Use the zoom range controls when importing packages that do not include the full z3-z8 Argus default range.</li>
-        <li>The import replaces only the selected zoom folders and leaves the repository size unchanged.</li>
+        <li>The import replaces only the selected zoom folders.</li>
     </ul>
-</section>
+</details>
+
+@section Scripts {
+    <script src="~/js/map-upload.js" asp-append-version="true"></script>
+}

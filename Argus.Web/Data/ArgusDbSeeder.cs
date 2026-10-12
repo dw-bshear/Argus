@@ -10,8 +10,8 @@ public static class ArgusDbSeeder
         if (!await db.Roles.AnyAsync(cancellationToken))
         {
             db.Roles.AddRange(
-                new ArgusRoleEntity { Id = 1, Name = "Viewer", CanManageLocations = false, CanManageSettings = false },
-                new ArgusRoleEntity { Id = 2, Name = "Location Manager", CanManageLocations = true, CanManageSettings = false },
+                new ArgusRoleEntity { Id = 1, Name = "View", CanManageLocations = false, CanManageSettings = false },
+                new ArgusRoleEntity { Id = 2, Name = "User", CanManageLocations = true, CanManageSettings = false },
                 new ArgusRoleEntity { Id = 3, Name = "Administrator", CanManageLocations = true, CanManageSettings = true });
         }
 

@@ -1,0 +1,38 @@
+@model Argus.Web.Pages.Admin.SettingsModel
+<section class="panel-card" id="settings-directory" data-settings-panel>
+    <h2>Active Directory / LDAP</h2>
+    <p class="muted-note">Imported accounts are disabled View until activated.</p>
+    <form method="post" asp-page-handler="Directory" class="tile-import-form">
+        <label>Directory host <input name="config.Host" value="@Model.Directory.Host" maxlength="253" placeholder="dc.example.com" required /></label>
+        <label>Port <input name="config.Port" value="@Model.Directory.Port" type="number" min="1" max="65535" required /></label>
+        <label>Transport <select name="config.Security">@foreach (var mode in new[] { "LDAPS", "StartTLS", "Plaintext" }) { <option selected="@(Model.Directory.Security == mode)" value="@mode">@mode</option> }</select></label>
+
+        <label>Search base DN / OU <input name="config.BaseDn" value="@Model.Directory.BaseDn" maxlength="2048" required /></label>
+        <label>Read-account bind DN <input name="config.BindDn" value="@Model.Directory.BindDn" maxlength="2048" required /></label>
+        <label>Bind password <input name="bindPassword" type="password" maxlength="1024" autocomplete="new-password" /></label>
+        <p class="muted-note">@(Model.HasBindPassword ? "Password saved; leave blank to keep it." : "Bind password required.") Changing the connection requires a new password and deactivates existing directory accounts.</p>
+        <label>User filter <input name="config.Filter" value="@Model.Directory.Filter" maxlength="2048" required /></label>
+        <label>Username attribute <input name="config.UsernameAttribute" value="@Model.Directory.UsernameAttribute" maxlength="80" required /></label>
+        <label>Display name attribute <input name="config.DisplayNameAttribute" value="@Model.Directory.DisplayNameAttribute" maxlength="80" required /></label>
+        <label>Email attribute <input name="config.EmailAttribute" value="@Model.Directory.EmailAttribute" maxlength="80" /></label>
+        <label>UPN attribute <input name="config.UpnAttribute" value="@Model.Directory.UpnAttribute" maxlength="80" /></label>
+        <label>Immutable object ID attribute <input name="config.ObjectIdAttribute" value="@Model.Directory.ObjectIdAttribute" maxlength="80" required /></label>
+
+        <label>Disabled attribute <input name="config.DisabledAttribute" value="@Model.Directory.DisabledAttribute" maxlength="80" /></label>
+        <label>Disabled value <input name="config.DisabledValue" value="@Model.Directory.DisabledValue" maxlength="128" /></label>
+
+        <button type="submit" class="button-link">Save directory settings</button>
+    </form>
+    <div class="directory-actions"><form method="post" asp-page-handler="TestDirectory"><button type="submit" class="button-link">Test connection</button></form>
+    <form method="post" asp-page-handler="ImportDirectory"><button type="submit" class="button-link">Import now</button></form></div>
+    <details class="setup-help">
+        <summary>Directory setup help</summary>
+        <ul class="check-list">
+            <li>Use a read-only bind account and limit the search base and filter to permitted users. Save and test before importing.</li>
+            <li>LDAPS and StartTLS require trusted certificates matching the host. Plaintext is restricted to opted-in development labs.</li>
+            <li>Use <code>objectGUID</code> for AD or <code>entryUUID</code> for OpenLDAP. The identifier must be immutable; DN identity is not supported.</li>
+            <li>AD <code>userAccountControl</code> checks the disabled bit. Other attributes match Disabled value; leaving the attribute blank skips this check.</li>
+            <li>A complete import disables missing accounts. Changes to host, port, transport, search base or bind DN deactivate the previous source's accounts.</li>
+        </ul>
+    </details>
+</section>

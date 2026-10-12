@@ -42,6 +42,7 @@ def build(output: Path, version: str):
         env['ASPNETCORE_ENVIRONMENT'] = 'Production'
         env['DOTNET_ENVIRONMENT'] = 'Production'
         env['Demo__SeedData'] = 'false'
+        env['Authentication__KeyRingPath'] = str(stage / 'model-only-keyring')
         env['ConnectionStrings__DefaultConnection'] = 'Server=localhost;Database=Argus;Integrated Security=True;Encrypt=True'
         run('dotnet', str(app / 'Argus.Web.dll'), '--write-schema', str(stage / 'docs/Argus-schema.sql'), env=env)
         manifest = {'product': 'Argus', 'version': version, 'platform': 'win-x64', 'deployment': 'IIS framework-dependent', 'source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(), 'source_dirty': bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT)), 'native_iis_validation': 'pending', 'tiles_included': False, 'secrets_included': False}

@@ -6,9 +6,7 @@
 
 <section class="hero-panel">
     <div>
-        <p class="eyebrow">WAN location health</p>
-        <h1>Argus</h1>
-        <p class="lead">A many-eyed watcher for SolarWinds-monitored locations. Import nodes, group them inside Argus, and present site health as simple status cards.</p>
+        <h1>Dashboard</h1>
     </div>
     <div class="hero-metrics" aria-label="Location manager work queue">
         <div><strong>@Model.WorkQueue.TotalNodeCount</strong><span>Total nodes</span></div>
@@ -20,7 +18,6 @@
 <p class="muted-note">SolarWinds sync: @(Model.LastSync?.Status ?? "Not yet run") · @(Model.LastSync?.FinishedUtc?.ToString("u") ?? "No completed sync") — @(Model.LastSync?.Message ?? "Showing cached inventory.")</p>
 <section class="section-heading">
     <div>
-        <p class="eyebrow">At-a-glance status</p>
         <h2>WAN locations</h2>
     </div>
     <a class="button-link" asp-page="/Map">Open map</a>

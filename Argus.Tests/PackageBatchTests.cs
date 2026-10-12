@@ -30,7 +30,7 @@ public class PackageBatchTests
                     if ($env:DOTNET_ENVIRONMENT -ne 'Production' -or $env:ASPNETCORE_ENVIRONMENT -ne 'Production' -or $env:Demo__SeedData -ne 'false') { throw 'Unsafe inherited environment' }
                     & ((Get-Command dotnet -CommandType Application | Select-Object -First 1).Source) $assembly --write-schema '{{schema}}'
                 }
-                & '{{root}}/tools/Initialize-ArgusDatabase.ps1' -AppPath '{{assembly}}' -ConnectionStringFile '{{connection}}'
+                & '{{root}}/tools/Initialize-ArgusDatabase.ps1' -AppPath '{{assembly}}' -ConnectionStringFile '{{connection}}' -KeyRingPath '{{temporary}}/keys'
                 if ($env:DOTNET_ENVIRONMENT -ne 'Development' -or $env:ASPNETCORE_ENVIRONMENT -ne 'Development' -or $env:Demo__SeedData -ne 'true') { throw 'Environment not restored' }
                 """);
             using var process=new System.Diagnostics.Process { StartInfo=new("pwsh") { RedirectStandardError=true,RedirectStandardOutput=true,UseShellExecute=false } };

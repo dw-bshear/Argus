@@ -63,11 +63,13 @@ Current tables/entities:
 - `NodeAnnotations` stores Argus-owned friendly names and notes so SolarWinds refreshes do not overwrite local presentation fields.
 - `NodeLocationAssignments` stores Argus-owned grouping, avoiding a dependency on SolarWinds groups.
 - `Locations` stores location names, descriptions, status rollup membership, and latitude/longitude.
-- `Roles` seeds Viewer, Location Manager, and Administrator application roles.
+- `Roles` retains IDs 1/2/3 and seeds View, User, and Administrator application roles.
 - `Settings` seeds map zoom defaults and SolarWinds integration placeholders.
 
-Initial schema creation uses the controlled `--initialize-database` setup command, which creates an empty database schema and seeds reference roles/settings before runtime admission. Production startup does not create/patch schema. The package emits an EF-model SQL schema for DBA review. EnsureCreated is not an incremental upgrade engine: existing installations still need DBA-reviewed schema changes and backup/rollback, or a future versioned migration path.
+Initial schema creation uses the controlled `--initialize-database` setup command, which creates an empty database schema and seeds reference roles/settings before runtime admission. Production startup does not create/patch schema. The package emits an EF-model SQL schema for DBA review. EnsureCreated is not an incremental upgrade engine. Existing installations apply the privileged, transactional, idempotent `docs/sql/002-credential-access.sql` plus scoped runtime grants with backup/rollback; runtime never patches an old schema.
 
-## Authentication direction
+## Credential authentication and directory admission
 
-Production targets IIS Windows Integrated Authentication. IIS/ANCM supplies the authenticated principal; request headers and Windows group role claims are not role authorities. Active stored users map to Viewer, Location Manager or Administrator on every request. Unknown/inactive identities are denied, without self-provisioning. Development alone registers cookie-based demo role sign-in. Native Windows/IIS acceptance remains a target-host verification gate; Linux tests verify application admission/role logic and controlled HTTP workflows, not a Windows token exchange.
+Production and Development use the same standalone credential login and cookie admission model; there is no role selector, Windows/header bypass or arbitrary LDAP self-provisioning. Local hashes use the ASP.NET Identity PasswordHasher. Every request revalidates active state, stored role ID and security stamp in SQL. Settings has searchable local/directory user management, profile/role activation controls and local password reset; Account has password change. The initial local admin is created only if missing, never reset/reactivated on restart.
+
+Directory configuration and Data-Protection-encrypted bind credentials use Settings; keyrings persist outside app/source paths. The actual Microsoft LDAP connector enforces trusted LDAPS/StartTLS in Production, refuses referrals, bounds paged searches, maps stable IDs and authenticates only already-imported active identities. Imports start disabled View, preserve roles/activation and apply missing/disabled deactivation only after complete successful search. See [credential access](credential-access.md) for semantics, limits and operational boundaries. Native Windows/IIS and real enterprise AD acceptance remain pending target-host gates.

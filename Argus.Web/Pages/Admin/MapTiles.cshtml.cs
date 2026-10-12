@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Argus.Web.Pages.Admin;
 
 [Authorize(Policy = ArgusPolicies.AdministratorOnly)]
-public class MapTilesModel(IMapTileImportService tileImportService, IWebHostEnvironment environment) : PageModel
+[RequestSizeLimit(PmTilesStore.HardMaximumBytes + 1024 * 1024)]
+public class MapTilesModel(IMapTileImportService tileImportService, IWebHostEnvironment environment, PmTilesStore? pmTilesStore = null) : PageModel
 {
     private readonly IMapTileImportService _tileImportService = tileImportService;
     private readonly IWebHostEnvironment _environment = environment;
@@ -23,6 +24,31 @@ public class MapTilesModel(IMapTileImportService tileImportService, IWebHostEnvi
     public string TileDestinationPath => Path.Combine(_environment.WebRootPath, "map-tiles");
 
     public MapTileImportResult? ImportResult { get; private set; }
+
+    [BindProperty] public IFormFile? PmTilesPackage { get; set; }
+    public PmTilesArchive? ActiveArchive => pmTilesStore?.Active;
+    public long PmTilesUploadLimit => pmTilesStore?.MaximumBytes ?? 0;
+
+    public async Task<IActionResult> OnPostPmTilesAsync(CancellationToken cancellationToken)
+    {
+        if (User.Identity?.IsAuthenticated != true || !User.IsInRole("Administrator")) return Forbid();
+        if (PmTilesPackage is null) { ModelState.AddModelError(nameof(PmTilesPackage), "Choose a .pmtiles archive."); return Page(); }
+        try
+        {
+            var result = await pmTilesStore!.ImportAsync(PmTilesPackage, cancellationToken);
+            TempData["MapTileImportMessage"] = $"Activated {result.TileType} PMTiles for zoom {result.MinZoom}–{result.MaxZoom}.";
+            return RedirectToPage();
+        }
+        catch (MapTileImportException exception)
+        { ModelState.AddModelError(nameof(PmTilesPackage), exception.Message); return Page(); }
+    }
+    public IActionResult OnPostRasterZip()
+    {
+        if (User.Identity?.IsAuthenticated != true || !User.IsInRole("Administrator")) return Forbid();
+        pmTilesStore!.UseRasterZip();
+        TempData["MapTileImportMessage"] = "Using existing raster ZIP map tiles.";
+        return RedirectToPage();
+    }
 
     public void OnGet()
     {

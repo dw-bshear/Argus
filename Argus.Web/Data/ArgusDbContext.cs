@@ -81,6 +81,16 @@ public sealed class ArgusDbContext : DbContext
             entity.Property(user => user.DisplayName).HasMaxLength(256).IsRequired();
             entity.Property(user => user.Email).HasMaxLength(256);
             entity.HasIndex(user => user.UserKey).IsUnique();
+            entity.Property(user => user.NormalizedUsername).HasMaxLength(256).IsRequired();
+            entity.HasIndex(user => user.NormalizedUsername).IsUnique();
+            entity.Property(user => user.Source).HasMaxLength(32).IsRequired();
+            entity.Property(user => user.PasswordHash).HasMaxLength(1024);
+            entity.Property(user => user.SecurityStamp).HasMaxLength(64).IsConcurrencyToken();
+            entity.Property(user => user.DirectorySourceId).HasMaxLength(64);
+            entity.Property(user => user.DirectoryObjectId).HasMaxLength(256);
+            entity.Property(user => user.DirectoryDn).HasMaxLength(2048);
+            entity.Property(user => user.DirectoryUpn).HasMaxLength(256);
+            entity.HasIndex(user => new { user.DirectorySourceId, user.DirectoryObjectId }).IsUnique().HasFilter("[DirectorySourceId] IS NOT NULL AND [DirectoryObjectId] IS NOT NULL");
             entity.HasOne(user => user.Role)
                 .WithMany(role => role.Users)
                 .HasForeignKey(user => user.RoleId)
@@ -168,6 +178,17 @@ public sealed class ArgusUserEntity
     public int RoleId { get; set; }
     public ArgusRoleEntity Role { get; set; } = null!;
     public DateTimeOffset CreatedUtc { get; set; } = DateTimeOffset.UtcNow;
+    public string NormalizedUsername { get; set; } = string.Empty;
+    public string Source { get; set; } = "Local";
+    public string? PasswordHash { get; set; }
+    public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+    public int FailedLoginCount { get; set; }
+    public DateTimeOffset? LockoutUntilUtc { get; set; }
+    public string? DirectorySourceId { get; set; }
+    public string? DirectoryObjectId { get; set; }
+    public string? DirectoryDn { get; set; }
+    public string? DirectoryUpn { get; set; }
+    public bool DirectoryDisabled { get; set; }
 }
 
 public sealed class ArgusSettingEntity

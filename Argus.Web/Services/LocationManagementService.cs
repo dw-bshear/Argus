@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Argus.Web.Services;
 public sealed class LocationManagementService(ArgusDbContext db, IArgusRepository repository)
 {
-    public static bool CanManage(ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true && (user.IsInRole("LocationManager") || user.IsInRole("Administrator"));
+    public static bool CanManage(ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true && (user.IsInRole("User") || user.IsInRole("Administrator"));
     private static void Demand(ClaimsPrincipal user)
     {
         if (!CanManage(user)) throw new UnauthorizedAccessException();

@@ -1,0 +1,49 @@
+@model Argus.Web.Pages.Admin.SettingsModel
+<section class="panel-card user-management" id="settings-users" data-settings-panel>
+    <h2>User Management</h2>
+
+    <form method="get" asp-fragment="settings-users" class="user-search">
+        <label for="user-search">Search users</label><input id="user-search" name="Q" value="@Model.Q" placeholder="Username or display name" maxlength="256" />
+        <button type="submit" class="button-link">Search</button>
+    </form>
+    @if (Model.Users.Count == 500) { <p class="muted-note">Showing up to 500 accounts. Narrow your search.</p> }
+    <div class="user-table-scroll">
+    <table class="user-table"><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Source</th><th>Actions</th></tr></thead><tbody>
+    @foreach (var user in Model.Users)
+    {
+        <tr data-user-row><td><strong>@user.Username</strong><br />@user.DisplayName<br />@user.Email</td><td>@Argus.Web.Services.AccountService.RoleName(user.RoleId)</td><td>@(user.IsActive ? "Active" : "Disabled")@(user.DirectoryDisabled ? " (directory unavailable)" : "")</td><td>@user.Source</td><td>
+            <details><summary>Edit</summary><form method="post" asp-page-handler="EditUser" class="tile-import-form">
+                <input type="hidden" name="id" value="@user.Id" />
+                <label>Display name <input name="displayName" value="@user.DisplayName" maxlength="256" required /></label>
+                <label>Email <input name="email" value="@user.Email" maxlength="256" /></label>
+                <label>Access level <select name="roleId">@for (var role = 1; role <= 3; role++) { <option value="@role" selected="@(user.RoleId == role)">@Argus.Web.Services.AccountService.RoleName(role)</option> }</select></label>
+                <label><input type="checkbox" name="active" value="true" checked="@user.IsActive" /> Enabled</label>
+                <button type="submit" class="button-link">Save user</button>
+            </form></details>
+            @if (user.Source == "Local")
+            {
+                <details><summary>Reset local password</summary><form method="post" asp-page-handler="ResetPassword" class="tile-import-form">
+                    <input type="hidden" name="id" value="@user.Id" /><label>New password <input type="password" name="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
+                    <button type="submit" class="button-link">Reset password</button>
+                </form></details>
+            }
+        </td></tr>
+    }
+    </tbody></table></div>
+    <details><summary>Create local user</summary><form method="post" asp-page-handler="CreateUser" class="tile-import-form">
+        <label>Username <input name="username" maxlength="256" autocomplete="off" required /></label>
+        <label>Display name <input name="displayName" maxlength="256" required /></label>
+        <label>Email <input name="email" type="email" maxlength="256" /></label>
+        <label>Access level <select name="roleId"><option value="1">View</option><option value="2">User</option><option value="3">Administrator</option></select></label>
+        <label>Initial password <input name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
+        <button type="submit" class="button-link">Create user</button>
+    </form></details>
+    <details class="setup-help">
+        <summary>Access levels</summary>
+        <ul class="check-list">
+            <li><strong>View</strong> — view dashboards, inventory and maps.</li>
+            <li><strong>User</strong> — also edit locations and node details.</li>
+            <li><strong>Administrator</strong> — also manage settings, map data and accounts.</li>
+        </ul>
+    </details>
+</section>

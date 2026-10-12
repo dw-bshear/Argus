@@ -1,0 +1,9 @@
+.login-shell { min-height:100vh; display:grid; grid-template-rows:1fr auto; margin:0; }
+.login-shell main { display:grid; place-items:center; padding:5rem 1rem 2rem; }
+.credential-login { width:min(100%, 28rem); box-sizing:border-box; }
+.credential-login h1 { margin-top:0; }
+.credential-login input { width:100%; box-sizing:border-box; background:var(--surface-strong); color:var(--text); border:1px solid var(--line); border-radius:.75rem; padding:.7rem .8rem; margin-top:.4rem; }
+.credential-login form { display:grid; gap:1.2rem; }
+.login-theme { position:absolute; top:1.5rem; right:1.5rem; }
+.login-shell footer { text-align:center; padding:1rem; color:var(--muted); }
+[data-theme="dark"] .credential-login { color:var(--text); color-scheme:dark; }

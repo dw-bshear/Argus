@@ -19,15 +19,15 @@ public enum LocationHealth
 
 public enum ArgusRole
 {
-    Viewer = 0,
-    LocationManager = 1,
+    View = 0,
+    User = 1,
     Administrator = 2
 }
 
 public static class ArgusRoleExtensions
 {
     public static bool CanManageLocations(this ArgusRole role) =>
-        role is ArgusRole.LocationManager or ArgusRole.Administrator;
+        role is ArgusRole.User or ArgusRole.Administrator;
 }
 
 public sealed record SolarWindsNode(

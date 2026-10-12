@@ -1,0 +1,14 @@
+.admin-settings-grid { display:block; min-width:0; max-width:100%; }
+.admin-settings-grid [hidden] { display:none !important; }
+.admin-settings-grid > * { min-width:0; max-width:100%; box-sizing:border-box; }
+.settings-tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0; }
+.settings-tabs button { padding:.65rem 1rem; border:1px solid var(--line); border-radius:.5rem; background:var(--surface); color:var(--text); cursor:pointer; }
+.settings-tabs button[aria-selected="true"] { background:var(--brand-strong); color:var(--bg); }
+.user-table-scroll { overflow-x:auto; max-width:100%; }
+.user-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+.user-table td, .user-table th { padding:.65rem; border-bottom:1px solid var(--line); text-align:left; overflow-wrap:anywhere; vertical-align:top; }
+.user-table details { min-width:9rem; max-width:22rem; margin:.25rem 0; }
+.user-table input, .user-table select { max-width:100%; box-sizing:border-box; }
+.user-search, .directory-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.7rem; margin:1rem 0; }
+.user-management > details { margin-top:1rem; }
+[data-theme="dark"] .user-management input[type="checkbox"] { accent-color:var(--brand-strong); color-scheme:dark; }

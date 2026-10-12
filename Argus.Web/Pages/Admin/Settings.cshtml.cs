@@ -8,16 +8,51 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Argus.Web.Pages.Admin;
 
 [Authorize(Policy = ArgusPolicies.AdministratorOnly)]
-public class SettingsModel(ArgusDbContext db, SolarWindsSyncService sync) : PageModel
+public class SettingsModel(ArgusDbContext db, SolarWindsSyncService sync, AccountService? accounts = null, DirectoryService? directory = null) : PageModel
 {
     public string Endpoint { get; private set; } = "";
     public string PollInterval { get; private set; } = "60";
     public IReadOnlyList<SyncRunEntity> Runs { get; private set; } = [];
+    [BindProperty(SupportsGet = true)] public string? Q { get; set; }
+    public IReadOnlyList<UserRow> Users { get; private set; } = [];
+    public DirectoryConfiguration Directory { get; private set; } = new();
+    public string ActiveSection { get; private set; } = "settings-integration";
+    public bool HasBindPassword { get; private set; }
+    [TempData] public string? Notice { get; set; }
+    private bool IsAdmin => User.Identity?.IsAuthenticated == true && User.IsInRole("Administrator");
+    private int Actor => int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : 0;
+    public sealed record UserRow(int Id, string Username, string DisplayName, string? Email, int RoleId, bool IsActive, string Source, bool DirectoryDisabled);
     public void OnGet()
     {
         Endpoint = db.Settings.Find(ArgusSettingKeys.SolarWindsEndpoint)?.Value ?? "";
         PollInterval = db.Settings.Find(ArgusSettingKeys.SolarWindsPollIntervalSeconds)?.Value ?? "60";
         Runs = db.SyncRuns.AsNoTracking().OrderByDescending(x => x.Id).Take(20).ToArray();
+        var query = db.Users.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(Q)) { var term = Q.Trim().ToUpperInvariant(); query = query.Where(x => x.NormalizedUsername.Contains(term) || x.DisplayName.ToUpper().Contains(term)); }
+        Users = query.OrderBy(x => x.UserKey).Take(500).Select(x => new UserRow(x.Id, x.UserKey, x.DisplayName, x.Email, x.RoleId, x.IsActive, x.Source, x.DirectoryDisabled)).ToArray();
+        if (directory is not null) { Directory = directory.GetAsync().GetAwaiter().GetResult(); HasBindPassword = directory.HasSecretAsync().GetAwaiter().GetResult(); }
+    }
+    public Task<IActionResult> OnPostCreateUserAsync(string? username, string? displayName, string? email, int roleId, string? password) => UserAction(async () => { await accounts!.CreateLocalAsync(Actor, username, displayName, email, roleId, password ?? ""); }, "Local user created.");
+    public Task<IActionResult> OnPostEditUserAsync(int id, string? displayName, string? email, int roleId, bool active) => UserAction(() => accounts!.EditAsync(Actor, id, displayName, email, roleId, active), "User updated; previous sessions revoked.");
+    public Task<IActionResult> OnPostResetPasswordAsync(int id, string? password) => UserAction(() => accounts!.ResetPasswordAsync(Actor, id, password ?? ""), "Local password reset; previous sessions revoked.");
+    public Task<IActionResult> OnPostDirectoryAsync(DirectoryConfiguration config, string? bindPassword) => UserAction(() => directory!.SaveAsync(Actor, config, bindPassword), "Directory settings saved.", "settings-directory");
+    public async Task<IActionResult> OnPostTestDirectoryAsync(CancellationToken ct)
+    {
+        if (!IsAdmin) return Forbid(); Notice = (await directory!.TestAsync(Actor, ct)).Message; return RedirectToPage(null, null, null, "settings-directory");
+    }
+    public async Task<IActionResult> OnPostImportDirectoryAsync(CancellationToken ct)
+    {
+        if (!IsAdmin) return Forbid(); Notice = (await directory!.ImportAsync(Actor, ct)).Message; return RedirectToPage(null, null, null, "settings-users");
+    }
+    private async Task<IActionResult> UserAction(Func<Task> action, string notice, string section = "settings-users")
+    {
+        if (!IsAdmin) return Forbid();
+        ActiveSection = section;
+        if (!ModelState.IsValid) { ModelState.Clear(); ModelState.AddModelError("", "Check the account/directory fields and try again."); OnGet(); return Page(); }
+        try { await action(); Notice = notice; return RedirectToPage(null, null, null, section); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (ArgumentException ex) { ModelState.Clear(); ModelState.AddModelError("", ex.Message); OnGet(); return Page(); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { ModelState.Clear(); ModelState.AddModelError("", "Account/settings update failed. Check configuration and database permissions."); OnGet(); return Page(); }
     }
     public async Task<IActionResult> OnPostIntegrationAsync(string? endpoint, int interval)
     {

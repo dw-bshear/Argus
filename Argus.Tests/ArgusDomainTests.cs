@@ -88,8 +88,8 @@ public class ArgusDomainTests
     [Fact]
     public void User_roles_separate_viewers_from_group_managers()
     {
-        Assert.False(ArgusRole.Viewer.CanManageLocations());
-        Assert.True(ArgusRole.LocationManager.CanManageLocations());
+        Assert.False(ArgusRole.View.CanManageLocations());
+        Assert.True(ArgusRole.User.CanManageLocations());
         Assert.True(ArgusRole.Administrator.CanManageLocations());
     }
 }

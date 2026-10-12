@@ -2,7 +2,68 @@
 
 Argus uses **Leaflet** for the WAN location map, but the application package does not include the full offline world tile set. Map tiles are imported as a **post-install** task so the GitHub repository and application release stay small and so disconnected environments can move map data separately.
 
-## Runtime tile path
+## Direct PMTiles upload
+
+Administrators can upload a `.pmtiles` file under **Map data → PMTiles archive**. Argus stages and validates it, then atomically switches the active manifest. No separate map server or browser CDN is required. The locally bundled official `pmtiles` 4.5.0 library uses authenticated HTTP byte-range requests to `/map-data/{sha256}.pmtiles`: its Leaflet raster adapter for raster, or its MapLibre Protocol for Protomaps vector tiles. Existing ZIP tiles remain available; **Use existing ZIP tiles** switches back without deleting archives. A rejected/cancelled upload does not replace the previous active archive. Already-open maps keep reading their immutable version; reload the map to select a newly activated version.
+
+**Support boundary:** PMTiles v3 containing Protomaps Basemap v4 MVT, or PNG/JPEG/WebP raster tiles; internal and tile compression must be none or gzip. Vector metadata must identify `Protomaps Basemap`, declare a 4.x schema version, and contain exactly the nine standard layers (`boundaries`, `buildings`, `earth`, `landcover`, `landuse`, `places`, `pois`, `roads`, `water`) with string `kind` fields. OpenMapTiles/arbitrary MVT, MLT, AVIF, unknown tile types, Brotli and Zstandard are rejected. This is a schema contract check, not a cryptographic source attestation. The filename alone does not identify the tile type. Upload validation checks header/version, section ranges/overlap, root-directory references, zoom/bounds and bounded JSON metadata. It is not an exhaustive decode of all leaf directories/tile payloads, a coverage audit or a license check. Missing tiles show the coverage warning; archive/network failures return to ZIP tiles while retaining Argus location markers. Attribution is displayed as escaped literal text, never executable uploaded HTML.
+
+### External persistent storage and upload limits
+
+Configure application settings (environment variable names shown):
+
+- `MapData__StoragePath`: service-owned absolute directory **outside both the source repository and publish tree**. Defaults to the service user's local application-data directory, `Argus/maps`; set an explicit durable path for IIS/systemd deployments. Ancestor symlinks are resolved before enforcing the external-storage boundary. Do not share one directory between multiple Argus processes; activation uses a single-process writer lock.
+- `MapData__MaximumUploadBytes`: defaults to **536870912** (512 MiB), with an enforced maximum of **8589934592** (8 GiB). Limits apply to the declared upload length and actual copied stream. Metadata/root decompression is capped at 1 MiB, attribution at 4096 characters, and zoom at 26.
+- `ASPNETCORE_TEMP`: a writable service-owned temporary directory outside source/publish paths for ASP.NET multipart buffering. For large archives, plan free space for multipart buffering, staging and the retained immutable archive. IIS/reverse-proxy request limits and request timeouts must also allow the chosen upload size plus multipart overhead. Argus's multipart limit includes 1 MiB overhead; its request cap is 8 GiB plus that overhead.
+
+Only admitted users can read PMTiles and map-source metadata. Upload/fallback handlers are Administrator-only and require antiforgery tokens. The serving endpoint supports GET/HEAD, `206` ranges, `416`, ETags and conditional requests. It does not expose uploaded filenames, arbitrary filesystem paths, staging files or the manifest through static hosting. Archives are intentionally retained rather than deleted during active reads. Back up the map directory separately from application binaries; plan retention/disk cleanup during a maintenance window. ZIP import behavior and its existing storage location are unchanged.
+
+### Protomaps vector assets and bounded extraction
+
+MapLibre GL JS 5.0.1 is used as a Leaflet basemap layer; the existing Leaflet location health markers, clusters and popups remain independent. The bundled light style is generated from `@protomaps/basemaps` 5.7.2, for the Protomaps v4 tile schema, with English label preference. Fonts (including Devanagari shaping font) and v4 sprites are local. Style and resource URLs are fixed by Argus, never taken from archive metadata; cross-origin map resources are refused. MapLibre's bundled worker uses a local blob URL; deployments adding CSP must allow `worker-src 'self' blob:` and WebGL. No browser-time upstream downloads are needed. JavaScript/CSS/styles/glyphs/sprites must all be carried in the offline application package. See `wwwroot/lib/protomaps/PROVENANCE.md` for licenses and pinned sources.
+
+On an internet-connected preparation machine, use the official `pmtiles` CLI to bound the region and zoom range before transferring into the controlled network:
+
+```sh
+pmtiles extract https://build.protomaps.com/20261009.pmtiles Regional_map_Z7.pmtiles --bbox=-78,37,-76,39 --maxzoom=7 --overfetch=0
+pmtiles show Regional_map_Z7.pmtiles --metadata
+```
+
+`--bbox` uses west,south,east,north degrees. Omitting it extracts world coverage; `--maxzoom=7` alone is not a size guarantee. Select the actual WAN footprint and check the resulting file size before upload. The isolated acceptance fixture above is a real 787999-byte Protomaps extract, schema 4.15.2, not synthesized tile data. It is stored outside Git. This narrow fixture is not a world map or coverage proof for other regions.
+
+The browser blocks a selected file exceeding the configured limit before POST (including a 1.5 GiB file against the default 512 MiB cap). Server declared-length, actual-stream and multipart enforcement remain authoritative. For IIS, set `system.webServer/security/requestFiltering/requestLimits` `maxAllowedContentLength` to the intended request bytes including overhead; the IIS setting is a 32-bit byte limit, so requests above roughly 4 GiB require another hosting/transfer path rather than merely raising the Argus 8 GiB hard cap. Align reverse-proxy limits, upload timeout, free space and ASP.NET buffering with the chosen cap.
+
+Primary references: [official MapLibre integration](https://docs.protomaps.com/pmtiles/maplibre), [offline basemap assets/style guidance](https://docs.protomaps.com/basemaps/maplibre), [PMTiles v3 specification](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md).
+
+### Verification on an isolated staging host
+
+Publish the app to an external directory and start a **disposable Development** host on `http://127.0.0.1:5094`, without a SQL connection string. Use separate external keyring/map/temp directories and set `MapData__MaximumUploadBytes=4096` for the over-limit probe. Never run this mutating probe against the live lab or a real persistent datastore. The probe uses the existing Development bootstrap account and creates disposable View/User fixtures.
+
+```sh
+python3 tools/test-pmtiles.py --disposable
+```
+
+For official-client acceptance, keep the test archive active and capture the disposable session to a protected external file:
+
+```sh
+python3 tools/test-pmtiles.py --disposable --leave-active --browser-cookie-file /external/probe/browser-cookie.json
+node tools/test-pmtiles-client.mjs /external/probe/browser-cookie.json
+```
+
+The Python probe generates a genuinely valid bounded v3 archive with one 256×256 checkerboard PNG at z0. It is **test data, not a geographic basemap or the user's archive**. The Node probe exercises the unmodified bundled official client against real authenticated `206` responses and decompresses that PNG; it is not a browser-render test. Both tools require only existing Python/Node runtimes, with no package install or upstream network dependency. Stop the disposable host and remove the protected session file after testing. User archive acceptance still requires actual rendering/coverage/license verification.
+
+For vector acceptance, start a separate disposable host at `http://127.0.0.1:5096` with the normal upload cap and a real bounded Protomaps extract. Use separate map/keyring/temp storage and no SQL connection string:
+
+```sh
+python3 tools/test-vector-pmtiles.py --disposable --fixture /external/probe/Regional_map_Z7.pmtiles --cookie-file /external/probe/browser-cookie.json
+node tools/test-vector-browser.mjs /path/to/chromium /external/probe/browser-cookie.json /external/probe/vector-browser.png
+node tools/test-vector-style.mjs
+node tools/test-map-upload.mjs
+```
+
+The browser runner uses Chromium's local debugging protocol and Node's built-in WebSocket client. It verifies actual rendered features and labels, local glyph/sprite requests, a business-marker popup, authenticated `206` archive responses, and absence of upstream HTTP requests across the page and workers. The runner uses software WebGL for headless verification and a disposable browser profile. It does not establish every workstation's GPU compatibility or the user's archive coverage/performance. Stop the staging host and remove its protected cookie after acceptance; never commit map fixtures, cookies or browser profiles.
+
+## Runtime tile path (ZIP fallback)
 
 The map page loads raster tiles from the local Argus web root:
 
@@ -77,7 +138,7 @@ If the tile package only contains a smaller range, pass the matching range expli
 
 ## Where to obtain map data
 
-Argus keeps map data out of GitHub so each organization can choose an appropriate basemap, license, and coverage area. The current import script expects a raster XYZ tile package laid out as `{z}\{x}\{y}.png`. If a provider supplies vector tiles, MBTiles, or PMTiles, export or convert the selected map into raster XYZ tiles before running `Import-ArgusMapTiles.ps1`.
+Argus keeps map data out of GitHub so each organization can choose an appropriate basemap, license, and coverage area. The current import script expects a raster XYZ tile package laid out as `{z}\{x}\{y}.png`. Protomaps Basemap v4 MVT and raster PNG/JPEG/WebP PMTiles v3 can be uploaded directly as described above. Other vector schemas, MBTiles or unsupported PMTiles types/compression require a compatible export pipeline.
 
 Recommended sources to evaluate:
 
@@ -85,7 +146,7 @@ Recommended sources to evaluate:
 | --- | --- | --- | --- |
 | OpenMapTiles | <https://openmaptiles.org/> | Vector tiles, styles, and self-hosting/export workflows | Good open-source-oriented path for self-hosted maps. Use a style/export pipeline to produce the Argus raster XYZ package for the selected coverage and zoom range. |
 | MapTiler | <https://www.maptiler.com/maps/> | Styled map packages, hosting/server products, and export tooling | Good choice for polished light/dark/topographic styles. Confirm offline/server licensing before production use, then export the selected area/zooms into the Argus import layout. |
-| Protomaps | <https://protomaps.com/> | PMTiles/vector-oriented offline map packages | Good modern offline map source. Argus currently imports raster XYZ folders, so use Protomaps as source data or add PMTiles support before importing directly. |
+| Protomaps | <https://protomaps.com/> | PMTiles/vector-oriented offline map packages | Good modern offline map source. Protomaps Basemap v4 vector extracts and supported raster PMTiles can be uploaded directly; other vector schemas require their own export pipeline. |
 
 Do not bulk-download public map tiles from OpenStreetMap, Google, Bing, or similar public tile servers unless their terms explicitly allow the exact offline use. For Argus installs, prefer provider-supported exports, self-hosted generation, or an internally approved tile package.
 
