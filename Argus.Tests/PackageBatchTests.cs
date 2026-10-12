@@ -25,10 +25,11 @@ public class PackageBatchTests
                 $env:DOTNET_ENVIRONMENT='Development'
                 $env:ASPNETCORE_ENVIRONMENT='Development'
                 $env:Demo__SeedData='true'
+                $dotnetHost = (Get-Command dotnet -CommandType Application).Source
                 function dotnet {
                     param($assembly,$action)
                     if ($env:DOTNET_ENVIRONMENT -ne 'Production' -or $env:ASPNETCORE_ENVIRONMENT -ne 'Production' -or $env:Demo__SeedData -ne 'false') { throw 'Unsafe inherited environment' }
-                    & ((Get-Command dotnet -CommandType Application | Select-Object -First 1).Source) $assembly --write-schema '{{schema}}'
+                    & $dotnetHost $assembly --write-schema '{{schema}}'
                 }
                 & '{{root}}/tools/Initialize-ArgusDatabase.ps1' -AppPath '{{assembly}}' -ConnectionStringFile '{{connection}}' -KeyRingPath '{{temporary}}/keys'
                 if ($env:DOTNET_ENVIRONMENT -ne 'Development' -or $env:ASPNETCORE_ENVIRONMENT -ne 'Development' -or $env:Demo__SeedData -ne 'true') { throw 'Environment not restored' }
