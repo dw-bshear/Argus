@@ -1,0 +1,6 @@
+@model int
+@inject Argus.Web.Services.SolarWindsConsoleLinks ConsoleLinks
+@if (ConsoleLinks.GetNodeUrl(User, Model) is not null)
+{
+    <a class="solarwinds-node-link" asp-page="/Admin/SolarWindsNode" asp-route-nodeId="@Model" target="_blank" rel="noopener noreferrer">Open in SolarWinds <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+}

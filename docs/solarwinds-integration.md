@@ -35,6 +35,16 @@ Node ID, caption, IP, status, vendor/model, upstream `LastSync` and Argus import
 
 Status mapping is conservative: 1 Up, 2 Down, 3 Warning, 9 Unmanaged, all other values Unknown. Verify the installed platform's status definitions before rollout. Warning counts as reachable for the current WAN rollup. Empty/all-unknown locations are Unknown; all Down is Red; all reachable is Green; mixed status is Yellow.
 
+## Administrator-only node links
+
+In **Settings → Integration → Administrator node links**, save the SolarWinds web-console HTTPS origin, for example `https://solarwinds.example.com` or `https://solarwinds.example.com:8443`. This is a separate database setting (`SolarWinds:WebConsoleUrl`), not the SWIS API endpoint or its port. Only a scheme, host and optional port are accepted; embedded credentials, paths, query strings and fragments are rejected. Leave it blank to disable links (the default).
+
+With this setting enabled, Administrators see **Open in SolarWinds ↗** beside nodes in Network Inventory. View and User roles retain plain node names, and their HTML/API responses contain no console destinations or link actions. Opening a copied link is also blocked server-side for those roles. A link opens a new tab using an administrator-policy-protected Argus redirect that rechecks the role, verifies the imported node exists, and sets a no-referrer policy.
+
+Destinations use the configured origin plus the fixed standard node-details path `/Orion/NetPerfMon/NodeDetails.aspx?NetObject=N:{NodeID}`. This implementation uses the already imported numeric node ID rather than importing or trusting arbitrary upstream `DetailsUrl` values. No schema upgrade or extra SWIS calls are needed. The link never includes SWIS credentials or Argus authentication tokens, and SolarWinds still enforces its own authentication and authorization. This does not prevent someone from independently accessing SolarWinds if they already know its address and have permission there.
+
+Validate the node-details path and resulting node IDs against the actual SolarWinds installation before rollout; the development preview does not connect to a real SolarWinds web console. Custom reverse-proxy path prefixes are not supported by this origin-only setting.
+
 ## Failure behavior
 
 Each run records Running, Succeeded, Failed or OutcomeUnknown with timestamps and node count. Validate the entire response before writing. SQL inventory writes use a transaction: failures before commit are rolled back where possible. Provider/begin/write/commit failures are sanitized; rollback is best effort and cannot mask the original error. Terminal status persistence is attempted with a fresh database context and a separate bounded cancellation budget. If the database remains unavailable, the returned operator-safe result explicitly says terminal status could not be persisted (an existing Running row may need recovery).

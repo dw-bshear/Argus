@@ -15,7 +15,7 @@
         {
             var statusClass = item.Node.Status.ToString().ToLowerInvariant();
             <tr>
-                <td>@item.Node.DisplayName</td>
+                <td>@item.Node.DisplayName <partial name="_SolarWindsNodeLink" model="item.Node.SolarWindsNodeId" /></td>
                 <td><code>@item.Node.Caption</code></td>
                 <td>@item.Node.IpAddress</td>
                 <td><span class="pill @statusClass">@item.Node.Status</span></td>

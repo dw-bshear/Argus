@@ -5,7 +5,10 @@
     ViewData["Title"] = "Sign in";
 }
 <section class="panel-card credential-login">
-    <p class="eyebrow">Argus</p>
+    <picture class="login-brand">
+        <source srcset="@Url.Content("~/images/brand/argus-peacock-primary-dark.webp")" type="image/webp" />
+        <img src="~/images/brand/argus-peacock-primary-dark.png" asp-append-version="true" width="487" height="630" alt="Argus" />
+    </picture>
     <h1>Sign in</h1>
     <form method="post" class="tile-import-form">
         <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>

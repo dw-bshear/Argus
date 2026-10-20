@@ -19,6 +19,7 @@ public static class ArgusDbSeeder
         await UpsertSettingAsync(db, ArgusSettingKeys.MapMaximumZoom, MapDefaults.MaximumZoom.ToString(), "Maximum offline map zoom level.", cancellationToken);
         await UpsertSettingAsync(db, ArgusSettingKeys.MapLocationFocusZoom, MapDefaults.LocationFocusZoom.ToString(), "Zoom level used when focusing a location marker.", cancellationToken);
         await UpsertSettingAsync(db, ArgusSettingKeys.SolarWindsEndpoint, string.Empty, "SolarWinds SWIS/API endpoint.", cancellationToken);
+        await UpsertSettingAsync(db, ArgusSettingKeys.SolarWindsWebConsoleUrl, string.Empty, "HTTPS SolarWinds web-console origin for administrator-only node links; blank disables links.", cancellationToken);
         await UpsertSettingAsync(db, ArgusSettingKeys.SolarWindsPollIntervalSeconds, "60", "SolarWinds node-status sync interval in seconds.", cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);

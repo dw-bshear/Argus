@@ -11,6 +11,7 @@ namespace Argus.Web.Pages.Admin;
 public class SettingsModel(ArgusDbContext db, SolarWindsSyncService sync, AccountService? accounts = null, DirectoryService? directory = null) : PageModel
 {
     public string Endpoint { get; private set; } = "";
+    public string ConsoleUrl { get; private set; } = "";
     public string PollInterval { get; private set; } = "60";
     public IReadOnlyList<SyncRunEntity> Runs { get; private set; } = [];
     [BindProperty(SupportsGet = true)] public string? Q { get; set; }
@@ -25,6 +26,7 @@ public class SettingsModel(ArgusDbContext db, SolarWindsSyncService sync, Accoun
     public void OnGet()
     {
         Endpoint = db.Settings.Find(ArgusSettingKeys.SolarWindsEndpoint)?.Value ?? "";
+        ConsoleUrl = db.Settings.Find(ArgusSettingKeys.SolarWindsWebConsoleUrl)?.Value ?? "";
         PollInterval = db.Settings.Find(ArgusSettingKeys.SolarWindsPollIntervalSeconds)?.Value ?? "60";
         Runs = db.SyncRuns.AsNoTracking().OrderByDescending(x => x.Id).Take(20).ToArray();
         var query = db.Users.AsNoTracking().AsQueryable();
@@ -65,6 +67,25 @@ public class SettingsModel(ArgusDbContext db, SolarWindsSyncService sync, Accoun
             db.Settings.Find(ArgusSettingKeys.SolarWindsEndpoint)!.Value = endpoint!.Trim();
             db.Settings.Find(ArgusSettingKeys.SolarWindsPollIntervalSeconds)!.Value = interval.ToString(System.Globalization.CultureInfo.InvariantCulture);
             await db.SaveChangesAsync(); return RedirectToPage();
+        }
+        catch (ArgumentException error) { ModelState.AddModelError("", error.Message); OnGet(); return Page(); }
+    }
+    public async Task<IActionResult> OnPostConsoleAsync(string? consoleUrl)
+    {
+        if (!IsAdmin) return Forbid();
+        try
+        {
+            var origin = SolarWindsConsoleLinks.ValidateConsoleUrl(consoleUrl);
+            if (!ModelState.IsValid) { OnGet(); return Page(); }
+            var setting = await db.Settings.FindAsync(ArgusSettingKeys.SolarWindsWebConsoleUrl);
+            if (setting is null)
+            {
+                setting = new ArgusSettingEntity { Key = ArgusSettingKeys.SolarWindsWebConsoleUrl, Description = "HTTPS SolarWinds web-console origin for administrator-only node links." };
+                db.Settings.Add(setting);
+            }
+            setting.Value = origin?.AbsoluteUri ?? "";
+            await db.SaveChangesAsync();
+            return RedirectToPage(null, null, null, "settings-integration");
         }
         catch (ArgumentException error) { ModelState.AddModelError("", error.Message); OnGet(); return Page(); }
     }

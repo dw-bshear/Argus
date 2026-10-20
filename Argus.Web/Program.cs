@@ -89,6 +89,7 @@ builder.Services.AddHttpClient<SwisClient>(client =>
     client.MaxResponseContentBufferSize = 16 * 1024 * 1024;
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseDefaultCredentials = swisOptions.UseDefaultCredentials, AllowAutoRedirect = false });
 builder.Services.AddScoped<SolarWindsSyncService>();
+builder.Services.AddScoped<SolarWindsConsoleLinks>();
 builder.Services.AddHostedService<SolarWindsPollingService>();
 builder.Services.AddScoped<IMapTileImportService, MapTileImportService>();
 var mapStorage = builder.Configuration["MapData:StoragePath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Argus", "maps");

@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Argus</title>
+    <partial name="_BrandIcons" />
     <script type="importmap"></script>
     <script>document.documentElement.dataset.theme = localStorage.getItem('argus-theme') || 'light';</script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -15,7 +16,7 @@
     <header class="site-header">
         <nav class="navbar navbar-expand-lg argus-nav">
             <div class="container-fluid app-container">
-                <a class="navbar-brand brand" asp-area="" asp-page="/Index"><span class="brand-mark">A</span> Argus</a>
+                <a class="navbar-brand brand" asp-area="" asp-page="/Index"><img class="brand-mark" src="~/images/brand/argus-peacock-128.png" asp-append-version="true" width="44" height="44" alt="" /> Argus</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#argusNav" aria-controls="argusNav" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>

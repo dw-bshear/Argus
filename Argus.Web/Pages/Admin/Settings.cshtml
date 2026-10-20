@@ -27,6 +27,12 @@
             <button type="submit" class="button-link">Save integration</button>
         </form>
         <form method="post" asp-page-handler="Sync"><button type="submit" class="button-link">Sync now</button></form>
+        <h3>Administrator node links</h3>
+        <form method="post" asp-page-handler="Console" class="tile-import-form">
+            <label>SolarWinds web-console address <input name="consoleUrl" type="url" value="@Model.ConsoleUrl" maxlength="2048" placeholder="https://solarwinds.example.com" aria-describedby="console-url-help" /></label>
+            <p class="muted-note" id="console-url-help">HTTPS host and optional port only. Separate from the API endpoint. Links appear only for Argus administrators and open in a new tab; SolarWinds controls sign-in and permissions. Leave blank to disable.</p>
+            <button type="submit" class="button-link">Save node links</button>
+        </form>
         <details class="setup-help">
             <summary>Connection help</summary>
             <p>Credentials are managed on the server. Host configuration overrides the saved endpoint. Enable scheduled polling with <code>SolarWinds__Enabled=true</code>.</p>

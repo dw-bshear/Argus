@@ -15,6 +15,7 @@ This repository contains a tested ASP.NET Core/Razor Pages preview implementatio
 - Tested domain logic for node health rollups, friendly names, map defaults, and role permissions
 - EF Core persistence model for Argus-owned data: locations, assignments, node annotations, roles, users, settings, and sync runs
 - Configurable read-only SWIS import with cached inventory, sanitized sync history, manual sync and opt-in polling
+- Administrator-only node links to a separately configured SolarWinds web console; general-user pages and APIs omit link destinations
 - Standalone username/password login in both environments, hashed local accounts, database-revalidated cookies and Settings User Management
 - Configurable AD/LDAP paged import and stored-directory-identity login; imported users start disabled View pending activation
 - Reproducible Windows/IIS package with generated SQL schema, installation helper, checklist and checksums

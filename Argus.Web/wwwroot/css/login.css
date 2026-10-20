@@ -2,6 +2,8 @@
 .login-shell main { display:grid; place-items:center; padding:5rem 1rem 2rem; }
 .credential-login { width:min(100%, 28rem); box-sizing:border-box; }
 .credential-login h1 { margin-top:0; }
+.login-brand { display:flex; justify-content:center; background:#070f24; border-radius:1rem; margin-bottom:1.25rem; padding:1rem; }
+.login-brand img { display:block; width:9rem; max-width:100%; height:auto; object-fit:contain; }
 .credential-login input { width:100%; box-sizing:border-box; background:var(--surface-strong); color:var(--text); border:1px solid var(--line); border-radius:.75rem; padding:.7rem .8rem; margin-top:.4rem; }
 .credential-login form { display:grid; gap:1.2rem; }
 .login-theme { position:absolute; top:1.5rem; right:1.5rem; }

@@ -215,5 +215,6 @@ public static class ArgusSettingKeys
     public const string MapMaximumZoom = "Map:MaximumZoom";
     public const string MapLocationFocusZoom = "Map:LocationFocusZoom";
     public const string SolarWindsEndpoint = "SolarWinds:Endpoint";
+    public const string SolarWindsWebConsoleUrl = "SolarWinds:WebConsoleUrl";
     public const string SolarWindsPollIntervalSeconds = "SolarWinds:PollIntervalSeconds";
 }
