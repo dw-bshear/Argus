@@ -16,6 +16,15 @@ public class NetworkInventoryTests
     private static string Source(string path) => File.ReadAllText(Path.Combine(Root, path));
 
     [Fact]
+    public void Node_table_shows_friendly_name_immediately_after_display_name_with_unassigned_fallback()
+    {
+        var nodes = Source("Pages/Inventory/_Nodes.cshtml");
+        Assert.Contains("<th scope=\"col\">Display name</th><th scope=\"col\">Friendly Name</th>", nodes);
+        Assert.Contains("string.IsNullOrWhiteSpace(item.Node.FriendlyName) ? \"Unassigned\" : item.Node.FriendlyName", nodes);
+        Assert.Contains("<td>@item.Node.DisplayName", nodes);
+    }
+
+    [Fact]
     public void Navigation_has_one_inventory_entry_and_two_real_subtabs()
     {
         var layout = Source("Pages/Shared/_Layout.cshtml");

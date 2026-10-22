@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const origin = 'http://127.0.0.1:5096';
 const element = { dataset: {} };
 let options;
-const map = { setView() { return this; }, setMinZoom() {}, setMaxZoom() {}, setMaxBounds() {}, fitBounds() {}, addLayer() {} };
+const map = { on() {}, setView() { return this; }, setMinZoom() {}, setMaxZoom() {}, setMaxBounds() {}, fitBounds() {}, addLayer() {} };
 const layer = { on() {}, addTo() {}, getMaplibreMap() { return { on() {} }; } };
 const style = { sprite: '/lib/protomaps/sprites/light', glyphs: '/lib/protomaps/fonts/{fontstack}/{range}.pbf', sources: {} };
 class Archive { async getHeader() {} async getZxy() {} }

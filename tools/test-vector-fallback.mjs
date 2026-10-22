@@ -15,7 +15,7 @@ async function scenario(mode) {
   const vectorLayer = { addTo() { added.push(this); }, getMaplibreMap() { return { on(name, callback) { events[name] = callback; } }; } };
   const zipLayer = { on() {}, addTo() { zipAdds++; added.push(this); } };
   const cluster = { addLayer(marker) { markerLayers.push(marker); }, getBounds() { return []; } };
-  const map = { setView() { return this; }, setMinZoom() {}, setMaxZoom() {}, setMaxBounds() {}, fitBounds() {}, addLayer(layer) { added.push(layer); }, removeLayer(layer) { removed.push(layer); } };
+  const map = { on() {}, setView() { return this; }, setMinZoom() {}, setMaxZoom() {}, setMaxBounds() {}, fitBounds() {}, addLayer(layer) { added.push(layer); }, removeLayer(layer) { removed.push(layer); } };
   const context = vm.createContext({ URL, Headers, AbortController, Uint8Array, console,
     document: { getElementById: id => id === 'argus-map' ? element : warning },
     location: { origin },

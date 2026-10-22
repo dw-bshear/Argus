@@ -29,7 +29,6 @@ public class PresentationCopyTests
     [Theory]
     [InlineData("Admin/Settings.cshtml", "Connection help")]
     [InlineData("Admin/_DirectorySettings.cshtml", "Directory setup help")]
-    [InlineData("Admin/_UserManagement.cshtml", "Access levels")]
     [InlineData("Admin/MapTiles.cshtml", "Package requirements")]
     public void Technical_guidance_is_collapsed_by_default(string path, string title)
     {

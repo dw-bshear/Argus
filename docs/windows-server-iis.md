@@ -6,7 +6,7 @@ This is a review/preview package, not a claim of native Windows acceptance. Cros
 
 ```powershell
 dotnet test -c Release
-python tools/package-windows.py --version 2026.0.2 --output C:\Deploy\ArgusPackages
+python tools/package-windows.py --output C:\Deploy\ArgusPackages
 ```
 
 The script restores the locked graph, publishes Release `win-x64` framework-dependent output, generates `docs/Argus-schema.sql` from the EF model without connecting to SQL, and bundles `app/`, tools, documentation, the versioned upgrade SQL, package manifest and internal/outer SHA-256 checksums. The manifest records the actual source commit and dirty-worktree status; review artifacts built before approval/commit are dirty previews, not promoted distributions. Verify both the archive checksum and every internal `SHA256SUMS.txt` entry. Supply the matching Hosting Bundle, exact locked NuGet cache/SDK for offline rebuilds, and approved licensed raster tiles separately. Never package runtime credentials, keyrings, logs or imported tiles.

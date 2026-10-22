@@ -11,28 +11,33 @@
     <div class="settings-tabs" role="tablist" aria-label="Settings sections">
         <button type="button" role="tab" id="settings-tab-integration" data-settings-tab="settings-integration">Integration</button>
         <button type="button" role="tab" id="settings-tab-users" data-settings-tab="settings-users">User Management</button>
-        <button type="button" role="tab" id="settings-tab-directory" data-settings-tab="settings-directory">Directory / LDAP</button>
         <button type="button" role="tab" id="settings-tab-general" data-settings-tab="settings-general">General</button>
     </div>
 </section>
 
 <div class="settings-grid admin-settings-grid" data-settings-initial-panel="@Model.ActiveSection" data-settings-force-panel="@(ViewContext.ModelState.IsValid ? "false" : "true")">
     <section class="panel-card" id="settings-integration" data-settings-panel>
+        <div class="integration-group">
         <h2>SolarWinds connection</h2>
 
         <div asp-validation-summary="All" class="text-danger"></div>
-        <form method="post" asp-page-handler="Integration" class="tile-import-form">
+        <form id="integration-connection" method="post" asp-page-handler="Integration" class="tile-import-form">
             <label>SolarWinds SWIS query endpoint <input name="endpoint" value="@Model.Endpoint" placeholder="https://solarwinds.example.com:17774/SolarWinds/InformationService/v3/Json/Query" required /></label>
             <label>Poll interval (seconds) <input name="interval" type="number" min="15" max="86400" value="@Model.PollInterval" required /></label>
-            <button type="submit" class="button-link">Save integration</button>
         </form>
+        <div class="integration-actions">
+        <button type="submit" form="integration-connection" class="button-link">Save integration</button>
         <form method="post" asp-page-handler="Sync"><button type="submit" class="button-link">Sync now</button></form>
+        </div>
+        </div>
+        <div class="integration-group">
         <h3>Administrator node links</h3>
         <form method="post" asp-page-handler="Console" class="tile-import-form">
             <label>SolarWinds web-console address <input name="consoleUrl" type="url" value="@Model.ConsoleUrl" maxlength="2048" placeholder="https://solarwinds.example.com" aria-describedby="console-url-help" /></label>
             <p class="muted-note" id="console-url-help">HTTPS host and optional port only. Separate from the API endpoint. Links appear only for Argus administrators and open in a new tab; SolarWinds controls sign-in and permissions. Leave blank to disable.</p>
             <button type="submit" class="button-link">Save node links</button>
         </form>
+        </div>
         <details class="setup-help">
             <summary>Connection help</summary>
             <p>Credentials are managed on the server. Host configuration overrides the saved endpoint. Enable scheduled polling with <code>SolarWinds__Enabled=true</code>.</p>
@@ -41,8 +46,8 @@
         @foreach (var run in Model.Runs) { <p>@run.StartedUtc.ToString("u") — @run.Status · @run.ImportedNodeCount nodes · @run.Message</p> }
     </section>
     <partial name="_UserManagement" model="Model" />
-    <partial name="_DirectorySettings" model="Model" />
     <div id="settings-general" data-settings-panel>
+    <partial name="_DirectorySettings" model="Model" />
     <section class="panel-card">
         <h2>SQL Server</h2>
         <details class="setup-help">

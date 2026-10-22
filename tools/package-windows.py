@@ -5,19 +5,27 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
+
+def product_version():
+    version = ET.parse(ROOT / 'Argus.Web/Argus.Web.csproj').findtext('./PropertyGroup/Version')
+    if version is None or not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
+        raise ValueError('Declare a MAJOR.MINOR.PATCH product version in Argus.Web.csproj.')
+    return version
 
 def run(*args, env=None):
     subprocess.run(args, cwd=ROOT, env=env, check=True)
 
 def build(output: Path, version: str):
-    if not version or any(c not in '0123456789.' for c in version):
-        raise ValueError('Use a numeric dotted package version.')
+    if version != product_version():
+        raise ValueError('Package version must match the MAJOR.MINOR.PATCH version in Argus.Web.csproj.')
     output.mkdir(parents=True, exist_ok=True)
     archive = output / f'Argus-{version}-win-x64.zip'
     if archive.exists():
@@ -73,6 +81,6 @@ def build(output: Path, version: str):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--version', default='2026.0.1')
+    parser.add_argument('--version', default=product_version(), help='Must match Argus.Web.csproj; defaults to its product version.')
     args = parser.parse_args()
     build(args.output.resolve(), args.version)

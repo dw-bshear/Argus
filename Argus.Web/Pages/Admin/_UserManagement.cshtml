@@ -1,18 +1,44 @@
 @model Argus.Web.Pages.Admin.SettingsModel
 <section class="panel-card user-management" id="settings-users" data-settings-panel>
     <h2>User Management</h2>
-
-    <form method="get" asp-fragment="settings-users" class="user-search">
-        <label for="user-search">Search users</label><input id="user-search" name="Q" value="@Model.Q" placeholder="Username or display name" maxlength="256" />
-        <button type="submit" class="button-link">Search</button>
+    <aside class="access-level-note" aria-labelledby="access-level-heading">
+        <h3 id="access-level-heading">Access levels</h3>
+        <ul class="check-list">
+            <li><strong>View</strong> — view dashboards, inventory and maps.</li>
+            <li><strong>User</strong> — also edit locations and node details.</li>
+            <li><strong>Administrator</strong> — also manage settings, map data and accounts.</li>
+        </ul>
+    </aside>
+    <button type="button" class="button-link" id="create-local-user-toggle" aria-controls="create-local-user" aria-expanded="true" hidden>Create local user</button>
+    <div id="create-local-user" data-create-open="@(Model.ShowCreateUser ? "true" : "false")">
+    <h3>Create local user</h3>
+    <form method="post" asp-page-handler="CreateUser" asp-fragment="settings-users" class="tile-import-form">
+        <input type="hidden" name="Q" value="@Model.Q" /><input type="hidden" name="UserRole" value="@Model.UserRole" /><input type="hidden" name="UserSource" value="@Model.UserSource" /><input type="hidden" name="UserStatus" value="@Model.UserStatus" />
+        <label>Username <input name="username" maxlength="256" autocomplete="off" required /></label>
+        <label>Display name <input name="displayName" maxlength="256" required /></label>
+        <label>Email <input name="email" type="email" maxlength="256" /></label>
+        <label>Access level <select name="roleId"><option value="1">View</option><option value="2">User</option><option value="3">Administrator</option></select></label>
+        <label>Initial password <input name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
+        <button type="submit" class="button-link">Create user</button>
     </form>
-    @if (Model.Users.Count == 500) { <p class="muted-note">Showing up to 500 accounts. Narrow your search.</p> }
+    </div>
+    <form method="get" asp-fragment="settings-users" class="user-search">
+        <label for="user-search">Search users <input id="user-search" name="Q" value="@Model.Q" placeholder="Username, display name or email" maxlength="256" /></label>
+        <label for="user-role">Role <select id="user-role" name="UserRole"><option value="">All roles</option>@for (var role = 1; role <= 3; role++) { <option value="@role" selected="@(Model.UserRole == role.ToString())">@Argus.Web.Services.AccountService.RoleName(role)</option> }</select></label>
+        <label for="user-source">Source <select id="user-source" name="UserSource"><option value="">All sources</option>@foreach (var source in new[] { "Local", "Directory" }) { <option value="@source" selected="@(Model.UserSource == source)">@source</option> }</select></label>
+        <label for="user-status">Status <select id="user-status" name="UserStatus"><option value="">All statuses</option>@foreach (var status in new[] { "Active", "Disabled" }) { <option value="@status" selected="@(Model.UserStatus == status)">@status</option> }</select></label>
+        <button type="submit" class="button-link">Apply filters</button>
+    </form>
+    <p class="muted-note">Search filters the loaded accounts as you type. Apply filters to search all accounts; changing a dropdown also reloads matching accounts. Disabled includes directory-unavailable accounts.</p>
+    @if (Model.Users.Count == 500) { <p class="muted-note">Showing up to 500 matching accounts. Narrow your search or filters.</p> }
     <div class="user-table-scroll">
     <table class="user-table"><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Source</th><th>Actions</th></tr></thead><tbody>
     @foreach (var user in Model.Users)
     {
-        <tr data-user-row><td><strong>@user.Username</strong><br />@user.DisplayName<br />@user.Email</td><td>@Argus.Web.Services.AccountService.RoleName(user.RoleId)</td><td>@(user.IsActive ? "Active" : "Disabled")@(user.DirectoryDisabled ? " (directory unavailable)" : "")</td><td>@user.Source</td><td>
-            <details><summary>Edit</summary><form method="post" asp-page-handler="EditUser" class="tile-import-form">
+        var status = user.IsActive && !user.DirectoryDisabled ? "Active" : "Disabled";
+        <tr data-user-row data-user-search="@($"{user.Username} {user.DisplayName} {user.Email}")" data-user-role="@user.RoleId" data-user-source="@user.Source" data-user-status="@status"><td><strong>@user.Username</strong><br />@user.DisplayName<br />@user.Email</td><td>@Argus.Web.Services.AccountService.RoleName(user.RoleId)</td><td>@status@(user.DirectoryDisabled ? " (directory unavailable)" : "")</td><td>@user.Source</td><td>
+            <details><summary>Edit</summary><form method="post" asp-page-handler="EditUser" asp-fragment="settings-users" class="tile-import-form">
+                <input type="hidden" name="Q" value="@Model.Q" /><input type="hidden" name="UserRole" value="@Model.UserRole" /><input type="hidden" name="UserSource" value="@Model.UserSource" /><input type="hidden" name="UserStatus" value="@Model.UserStatus" />
                 <input type="hidden" name="id" value="@user.Id" />
                 <label>Display name <input name="displayName" value="@user.DisplayName" maxlength="256" required /></label>
                 <label>Email <input name="email" value="@user.Email" maxlength="256" /></label>
@@ -22,7 +48,8 @@
             </form></details>
             @if (user.Source == "Local")
             {
-                <details><summary>Reset local password</summary><form method="post" asp-page-handler="ResetPassword" class="tile-import-form">
+                <details><summary>Reset local password</summary><form method="post" asp-page-handler="ResetPassword" asp-fragment="settings-users" class="tile-import-form">
+                    <input type="hidden" name="Q" value="@Model.Q" /><input type="hidden" name="UserRole" value="@Model.UserRole" /><input type="hidden" name="UserSource" value="@Model.UserSource" /><input type="hidden" name="UserStatus" value="@Model.UserStatus" />
                     <input type="hidden" name="id" value="@user.Id" /><label>New password <input type="password" name="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
                     <button type="submit" class="button-link">Reset password</button>
                 </form></details>
@@ -30,20 +57,4 @@
         </td></tr>
     }
     </tbody></table></div>
-    <details><summary>Create local user</summary><form method="post" asp-page-handler="CreateUser" class="tile-import-form">
-        <label>Username <input name="username" maxlength="256" autocomplete="off" required /></label>
-        <label>Display name <input name="displayName" maxlength="256" required /></label>
-        <label>Email <input name="email" type="email" maxlength="256" /></label>
-        <label>Access level <select name="roleId"><option value="1">View</option><option value="2">User</option><option value="3">Administrator</option></select></label>
-        <label>Initial password <input name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
-        <button type="submit" class="button-link">Create user</button>
-    </form></details>
-    <details class="setup-help">
-        <summary>Access levels</summary>
-        <ul class="check-list">
-            <li><strong>View</strong> — view dashboards, inventory and maps.</li>
-            <li><strong>User</strong> — also edit locations and node details.</li>
-            <li><strong>Administrator</strong> — also manage settings, map data and accounts.</li>
-        </ul>
-    </details>
 </section>

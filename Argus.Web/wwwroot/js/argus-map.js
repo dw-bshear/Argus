@@ -13,13 +13,27 @@
   const locationsUrl = mapElement.dataset.mapLocationsUrl || '/api/map/locations';
   const warning = document.getElementById('map-tile-warning');
 
+  let sourceMinZoom = minZoom;
+  let sourceMaxZoom = maxZoom;
+  // Leaflet's world is 256 * 2^zoom CSS pixels wide (also for the GL bridge).
+  // Adapt to the viewport, not an arbitrary fixed zoom that fails on wide screens.
+  const viewportMinZoom = () => Math.min(sourceMaxZoom,
+    Math.max(sourceMinZoom, Math.ceil(Math.log2(Math.max(256, mapElement.clientWidth || 256) / 256))));
   const map = L.map(mapElement, {
-    minZoom,
+    minZoom: viewportMinZoom(),
     maxZoom,
     maxBounds: [[-85, -180], [85, 180]],
     maxBoundsViscosity: 0.75,
     worldCopyJump: false
-  }).setView([defaultLatitude, defaultLongitude], initialZoom);
+  }).setView([defaultLatitude, defaultLongitude], Math.max(initialZoom, viewportMinZoom()));
+  map.on('resize', () => map.setMinZoom(viewportMinZoom()));
+
+  function setZoomRange(minimum, maximum) {
+    sourceMinZoom = minimum;
+    sourceMaxZoom = maximum;
+    map.setMaxZoom(maximum);
+    map.setMinZoom(viewportMinZoom());
+  }
 
   const tiles = L.tileLayer(tileUrl, {
     minZoom,
@@ -34,7 +48,7 @@
     }
   });
   // Keep business markers independent from the optional basemap.
-  configureBasemap();
+  const basemapReady = configureBasemap();
 
   async function configureBasemap() {
     let layer;
@@ -46,8 +60,7 @@
       mapElement.dataset.activeSource = 'zip';
       mapElement.dataset.vectorReady = 'false';
       if (layer) { map.removeLayer(layer); layer = undefined; }
-      map.setMinZoom(minZoom);
-      map.setMaxZoom(maxZoom);
+      setZoomRange(minZoom, maxZoom);
       map.setMaxBounds([[-85, -180], [85, 180]]);
       tiles.addTo(map);
     };
@@ -77,11 +90,10 @@
           return undefined;
         }
       };
-      map.setMinZoom(source.minZoom);
-      map.setMaxZoom(source.maxZoom);
+      setZoomRange(source.minZoom, source.maxZoom);
       const bounds = [[Math.max(-85, source.south), source.west], [Math.min(85, source.north), source.east]];
       map.setMaxBounds(bounds);
-      map.fitBounds(bounds, { maxZoom: Math.min(initialZoom, source.maxZoom) });
+      map.fitBounds(bounds, { maxZoom: source.maxZoom });
       if (source.tileType === 'MVT') {
         const styleResponse = await fetch('/lib/protomaps/style.json');
         if (!styleResponse.ok) throw new Error('Offline vector style is unavailable');
@@ -99,7 +111,7 @@
           minzoom: source.minZoom, maxzoom: source.maxZoom,
           attribution: escapeHtml(source.attribution || 'Offline map tiles')
         } };
-        layer = L.maplibreGL({ style, interactive: false, attribution: escapeHtml(source.attribution),
+        layer = L.maplibreGL({ style, interactive: false, renderWorldCopies: false, attribution: escapeHtml(source.attribution),
           transformRequest: (url) => {
             if (url.startsWith('pmtiles://')) return { url };
             const target = new URL(url, location.origin);
@@ -153,7 +165,7 @@
       }
       return response.json();
     })
-    .then((feed) => {
+    .then(async (feed) => {
       const locations = feed.locations || feed.Locations || [];
       locations.forEach((location) => {
         const health = location.health || location.Health || 'Unknown';
@@ -167,7 +179,10 @@
 
       map.addLayer(clusterGroup);
       if (locations.length > 0) {
-        map.fitBounds(clusterGroup.getBounds(), { padding: [28, 28], maxZoom: initialZoom });
+        // Source discovery must not overwrite location framing when its request
+        // finishes last. Markers themselves remain independent of the basemap.
+        await basemapReady;
+        map.fitBounds(clusterGroup.getBounds(), { padding: [28, 28], maxZoom: Math.min(maxZoom, sourceMaxZoom) });
       }
     })
     .catch((error) => {

@@ -8,7 +8,7 @@
     <table class="argus-table inventory-node-table">
         <caption class="visually-hidden">SolarWinds node inventory; unassigned nodes first</caption>
         <thead>
-            <tr><th scope="col">Display name</th><th scope="col">SolarWinds caption</th><th scope="col">IP address</th><th scope="col">Status</th><th scope="col">Argus location</th><th scope="col">@(Model.CanManage ? "Manage" : "Details")</th></tr>
+            <tr><th scope="col">Display name</th><th scope="col">Friendly Name</th><th scope="col">SolarWinds caption</th><th scope="col">IP address</th><th scope="col">Status</th><th scope="col">Argus location</th><th scope="col">@(Model.CanManage ? "Manage" : "Details")</th></tr>
         </thead>
         <tbody>
         @foreach (var item in Model.Nodes)
@@ -16,6 +16,7 @@
             var statusClass = item.Node.Status.ToString().ToLowerInvariant();
             <tr>
                 <td>@item.Node.DisplayName <partial name="_SolarWindsNodeLink" model="item.Node.SolarWindsNodeId" /></td>
+                <td>@(string.IsNullOrWhiteSpace(item.Node.FriendlyName) ? "Unassigned" : item.Node.FriendlyName)</td>
                 <td><code>@item.Node.Caption</code></td>
                 <td>@item.Node.IpAddress</td>
                 <td><span class="pill @statusClass">@item.Node.Status</span></td>

@@ -2,6 +2,18 @@
 
 Argus is a WAN location health dashboard inspired by the idea of a “many-eyed watcher.” It imports monitored node status from SolarWinds, allows administrators to group nodes into WAN locations, and presents each location as a simple green, yellow, or red status indicator for quick operational awareness.
 
+## Versioning
+
+The current testing/evaluation baseline is **1.0.0**. Argus uses **MAJOR.MINOR.PATCH**:
+
+- **Major**: breaking changes to supported behavior, configuration, or upgrade compatibility.
+- **Minor**: new features or substantial enhancements that preserve compatibility.
+- **Patch**: compatible bug fixes, security fixes, and small UI or usability adjustments.
+
+Version changes are selected by impact, not by date or commit count. Each delivered update gets the appropriate increment; minor increments reset patch to zero, and major increments reset minor and patch to zero. Establishing this baseline does not imply production acceptance.
+
+`Argus.Web/Argus.Web.csproj` is the product version source for assembly metadata, package filenames, and package manifests. Packaging reads it automatically and rejects a conflicting `--version`. Record delivered changes in [CHANGELOG.md](CHANGELOG.md), with newest versions first. Product numbering is separate from SQL schema upgrade numbers and third-party dependency versions; previously distributed calendar-numbered artifacts remain unchanged.
+
 ## Current preview implementation
 
 This repository contains a tested ASP.NET Core/Razor Pages preview implementation:
@@ -72,5 +84,5 @@ Remove-Item Env:\Authentication__InitialAdminPasswordFile
 Linux validates SQL persistence, application role guards, authenticated HTTP workflows and a controlled HTTPS SWIS-shaped endpoint. Native Windows Server/IIS deployment, actual enterprise AD TLS/UAC/GUID behavior and a real SolarWinds endpoint still require target validation. An isolated real OpenLDAP fixture validates application search/import/bind, not enterprise AD acceptance. Local map data must be audited for actual geographical coverage; folders at zooms 7/8 do not by themselves prove complete detailed coverage. See the deployment checklist before promotion.
 
 ```bash
-python3 tools/package-windows.py --output ./artifacts/windows --version 2026.0.2
+python3 tools/package-windows.py --output ./artifacts/windows
 ```

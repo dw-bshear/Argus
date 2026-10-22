@@ -96,7 +96,7 @@ The current browser requests `.png` URLs. Use PNG raster XYZ packages for the de
 A normal Argus release package should look like:
 
 ```text
-Argus-2026.x.x.zip
+Argus-1.0.0-win-x64.zip
   app/
   tools/
     Import-ArgusMapTiles.ps1
