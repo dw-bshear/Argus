@@ -22,11 +22,12 @@ public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserE
         new Claim(ClaimTypes.Name, user.UserKey), new Claim("argus:stamp", user.SecurityStamp),
         new Claim(ClaimTypes.Role, RoleName(user.RoleId)!), new Claim("argus:admitted", "true")
     }, CookieAuthenticationDefaults.AuthenticationScheme));
-    public async Task BootstrapAsync(string? initialPassword)
+    public async Task BootstrapAsync(string? initialPassword, Func<string?>? initialPasswordProvider = null)
     {
         await MutateAsync(async () => {
             // Existing admin username is never reset, activated or converted on startup.
             if (await db.Users.AnyAsync(x => x.NormalizedUsername == "ADMIN" || x.UserKey.ToUpper() == "ADMIN")) return;
+            initialPassword ??= initialPasswordProvider?.Invoke();
             if (string.IsNullOrWhiteSpace(initialPassword))
                 throw new InvalidOperationException("Provision Authentication:InitialAdminPasswordFile or Authentication:InitialAdminPassword before creating the initial administrator outside Development.");
             ValidatePassword(initialPassword);

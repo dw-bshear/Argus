@@ -32,7 +32,7 @@ This repository contains a tested ASP.NET Core/Razor Pages preview implementatio
 - Configurable AD/LDAP paged import and stored-directory-identity login; imported users start disabled View pending activation
 - Reproducible Windows/IIS package with generated SQL schema, installation helper, checklist and checksums
 
-Only Development can use an in-memory/demo fallback. Production requires SQL Server and never offers demo sign-in or demo inventory. Configure `ConnectionStrings:DefaultConnection` or an ACL-protected `ConnectionStrings:DefaultConnectionFile`. Initialize an empty schema with `--initialize-database` using a separate setup identity before starting runtime. Existing databases require the privileged versioned [credential upgrade 002](docs/sql/002-credential-access.sql) and [runtime grants](docs/sql/002-runtime-grants.sql), not runtime schema patching. Production also requires a persistent `Authentication:KeyRingPath` outside app/source paths. First provisioning of `admin` outside Development additionally requires a unique initial password through `Authentication:InitialAdminPasswordFile` (preferred) or trusted `Authentication:InitialAdminPassword` configuration; there is no Production default. Existing `admin` accounts are preserved and need no initial-password setting on restart. Only Development defaults to the preview `admin` / `password1234` credential.
+Only Development can use an in-memory/demo fallback. Production requires SQL Server and never offers demo sign-in or demo inventory. Configure `ConnectionStrings:DefaultConnection` or an ACL-protected `ConnectionStrings:DefaultConnectionFile`. Initialize an empty schema with `--initialize-database` using a separate setup identity before starting runtime. Existing databases require the privileged versioned [credential upgrade 002](docs/sql/002-credential-access.sql) and [runtime grants](docs/sql/002-runtime-grants.sql), not runtime schema patching. Production also requires a persistent `Authentication:KeyRingPath` outside app/source paths. First-time installation prompts in the setup terminal for an initial password and confirmation for username `admin`, with neither entry echoed; there is no installation/Production default password. For unattended setup, explicitly supply `Authentication:InitialAdminPasswordFile` (preferred for automation) or trusted `Authentication:InitialAdminPassword` configuration instead. Existing `admin` accounts are preserved without prompting and need no initial-password setting on restart. Only Development web startup defaults to the preview `admin` / `password1234` credential; explicit database setup never uses that default.
 
 ## Intended deployment target
 
@@ -62,13 +62,12 @@ dotnet test
 dotnet run --project Argus.Web/Argus.Web.csproj --urls http://127.0.0.1:5088 --environment Development
 ```
 
-To run against SQL Server, provide a connection string through configuration or environment variables. For fresh non-Development initialization, also provision an ACL-protected initial-password file outside the app/repository; omit that setting once `admin` exists. Example configuration shape (use a separate privileged setup identity for initialization):
+To run against SQL Server, provide a connection string through configuration or environment variables. Run fresh initialization in an interactive terminal and enter/confirm the initial `admin` password when prompted (12–1024 characters). Use a separate privileged setup identity for initialization and a persistent external keyring. Example configuration shape:
 
 ```powershell
 $env:ConnectionStrings__DefaultConnectionFile="C:\ProgramData\Argus\setup-sql.txt"
-$env:Authentication__InitialAdminPasswordFile="C:\ProgramData\Argus\initial-admin-password.txt"
+$env:Authentication__KeyRingPath="C:\ProgramData\Argus\keys"
 dotnet run --project .\Argus.Web\Argus.Web.csproj -- --initialize-database
-Remove-Item Env:\Authentication__InitialAdminPasswordFile
 ```
 
 ## Documentation

@@ -117,9 +117,10 @@ using (var scope = app.Services.CreateScope())
     await ArgusDbSeeder.SeedAsync(db);
     var initialPasswordFile = builder.Configuration["Authentication:InitialAdminPasswordFile"];
     var initialPassword = string.IsNullOrWhiteSpace(initialPasswordFile)
-        ? builder.Configuration["Authentication:InitialAdminPassword"] ?? (app.Environment.IsDevelopment() ? "password1234" : null)
+        ? builder.Configuration["Authentication:InitialAdminPassword"] ?? (!initializeDatabase && app.Environment.IsDevelopment() ? "password1234" : null)
         : (await File.ReadAllTextAsync(initialPasswordFile)).TrimEnd('\r', '\n');
-    await scope.ServiceProvider.GetRequiredService<AccountService>().BootstrapAsync(initialPassword);
+    await scope.ServiceProvider.GetRequiredService<AccountService>().BootstrapAsync(initialPassword,
+        () => initializeDatabase ? InitialAdminPasswordPrompt.Read() : null);
     if (app.Environment.IsDevelopment() && (!usingSqlServer || builder.Configuration.GetValue<bool>("Demo:SeedData")))
     {
         await ArgusDbSeeder.SeedDemoDataAsync(db);

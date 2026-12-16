@@ -19,6 +19,9 @@ try {
     $env:DOTNET_ENVIRONMENT = 'Production'
     $env:Demo__SeedData = 'false'
     $env:Authentication__KeyRingPath = $KeyRingPath
+    # Fresh setup prompts in the inherited terminal for admin's password and confirmation.
+    # Existing admin credentials are preserved without prompting. For unattended setup,
+    # explicitly provision Authentication__InitialAdminPasswordFile instead.
     # Setup requires schema privileges; never persist setup credentials in IIS.
     & dotnet $assembly --initialize-database
     if ($LASTEXITCODE -ne 0) { throw 'Argus database initialization failed.' }

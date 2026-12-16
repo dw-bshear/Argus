@@ -23,3 +23,14 @@ jobs:
         run: dotnet test --configuration Release --no-build --verbosity normal
       - name: Package version contracts
         run: python tools/test-package-version.py
+
+  initial-password-terminal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Real-terminal password masking and setup provisioning
+        run: python3 tools/test-initial-admin-terminal.py

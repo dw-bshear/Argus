@@ -24,17 +24,17 @@ The script restores the locked graph, publishes Release `win-x64` framework-depe
 
 Have the DBA create an empty dedicated database, never the SolarWinds database. Use a temporary privileged setup identity, then revoke/escrow it. Apply the generated EF schema followed by privileged initialization, or let the packaged helper create the empty schema:
 
-Prepare `C:\ProgramData\Argus\initial-admin-password.txt` outside the site with an approved unique 12–1024-character password, readable only by the setup identity and approved recovery administrators. Supply its path for first provisioning; do not put the password in a command or checked-in file.
+Run the helper in an interactive terminal. On first installation it identifies the initial username as `admin`, then prompts for **Initial administrator password** and **Confirm password**. Neither entry is echoed. Choose a unique nonblank 12–1024-character password; invalid or mismatched entries must be entered again. Press Escape or Ctrl+C to cancel. The account is created only after valid matching entries; only its password hash is stored. Rerunning setup with an existing `admin` does not prompt or change that account.
 
 ```powershell
-$env:Authentication__InitialAdminPasswordFile = 'C:\ProgramData\Argus\initial-admin-password.txt'
 .\tools\Initialize-ArgusDatabase.ps1 -AppPath C:\inetpub\Argus `
   -ConnectionStringFile C:\ProgramData\Argus\setup-sql.txt `
   -KeyRingPath C:\ProgramData\Argus\keys
-Remove-Item Env:\Authentication__InitialAdminPasswordFile
 ```
 
-The helper forces **both** environment names to Production, disables demo inventory, supplies the keyring path, initializes schema/reference data/bootstrap admin and exits; it restores previous environment values afterward. It does not start a web server. `EnsureCreated` is only an initial empty-schema path, **not** an upgrade engine. Initialization requires an explicitly provisioned initial local `admin` password when `admin` does not exist; Production has no default password. Supply `Authentication__InitialAdminPasswordFile` for first provisioning (preferred), or use trusted host configuration for `Authentication__InitialAdminPassword`. Change preview credentials before operational use. Existing `admin` accounts require no initial-password setting on subsequent starts. Neither restarting nor re-running setup resets changed credentials or reactivates disabled users.
+For unattended setup, explicitly supply `Authentication__InitialAdminPasswordFile` referencing an ACL-protected password file outside the site/repository (preferred for automation), or use trusted `Authentication__InitialAdminPassword` host configuration. Explicit provisioning skips the interactive prompts. The file contains only the password; do not put it in a command or checked-in file. Remove the provisioning environment setting when retiring the file. Without a configured password, redirected/noninteractive first-time setup fails with instructions rather than reading a password from standard input or choosing a default.
+
+The helper forces **both** environment names to Production, disables demo inventory, supplies the keyring path, initializes schema/reference data/bootstrap admin and exits; it restores previous environment values afterward. It does not start a web server. `EnsureCreated` is only an initial empty-schema path, **not** an upgrade engine. Production has no default password. Normal web/IIS startup never prompts. Existing `admin` accounts require no initial-password setting on subsequent starts. Neither restarting nor re-running setup resets changed credentials or reactivates disabled users.
 
 ## Existing-database upgrade 002
 

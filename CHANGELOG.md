@@ -2,6 +2,10 @@
 
 Argus uses MAJOR.MINOR.PATCH. See the versioning policy in README.md.
 
+## Unreleased
+
+- Prompt for a masked initial administrator password and confirmation during first-time database setup, retaining `admin` as the username. Reject invalid/mismatched input, preserve existing administrator credentials without prompting, and retain protected-file provisioning for unattended setup.
+
 ## 1.1.0
 
 - Correct map opening/framing and prevent repeated world geography.
