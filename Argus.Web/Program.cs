@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Identity;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Server.IIS;
+using Microsoft.AspNetCore.Server.IISIntegration;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -14,6 +16,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AllowAnonymousToPage("/Login");
+    options.Conventions.AllowAnonymousToPage("/LocalLogin");
+    options.Conventions.AllowAnonymousToPage("/SignedOut");
     options.Conventions.AllowAnonymousToPage("/AccessDenied");
     options.Conventions.AllowAnonymousToPage("/Error");
 });
@@ -46,7 +50,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim("argus:admitted", "true").Build();
-    options.AddPolicy(ArgusPolicies.AdministratorOnly, policy => policy.RequireRole("Administrator"));
+    options.AddPolicy(ArgusPolicies.AdministratorOnly, policy => policy.RequireAuthenticatedUser().RequireClaim("argus:admitted", "true").RequireRole("Administrator"));
 });
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -60,6 +64,22 @@ var usingSqlServer = !string.IsNullOrWhiteSpace(connectionString);
 if (!usingSqlServer && !builder.Environment.IsDevelopment())
     throw new InvalidOperationException("Production requires a SQL Server connection string.");
 
+string? writableConnectionFile = null;
+if (!string.IsNullOrWhiteSpace(connectionFile))
+{
+    try
+    {
+        var file = Path.GetFullPath(connectionFile);
+        var directory = KeyRingPathGuard.Validate(Path.GetDirectoryName(file)!, builder.Environment.ContentRootPath);
+        if (new FileInfo(file).LinkTarget is null) writableConnectionFile = Path.Combine(directory, Path.GetFileName(file));
+    }
+    catch (ArgumentException) { /* Existing host configuration still works; Settings saving stays disabled. */ }
+}
+builder.Services.AddSingleton(new DatabaseConnectionRuntime(connectionString, writableConnectionFile,
+    builder.Configuration.GetSection("Database:ApprovedServers").Get<string[]>() ?? []));
+builder.Services.AddScoped<IDatabaseConnectionProbe, DatabaseConnectionProbe>();
+builder.Services.AddScoped<DatabaseConnectionSettingsService>();
+
 builder.Services.AddDbContext<ArgusDbContext>(options =>
 {
     if (usingSqlServer)
@@ -71,15 +91,19 @@ builder.Services.AddDbContext<ArgusDbContext>(options =>
         options.UseInMemoryDatabase("ArgusDevelopment");
     }
 });
+builder.Services.AddScoped<MonitoringViewService>();
 builder.Services.AddScoped<IArgusRepository, EfArgusRepository>();
 builder.Services.AddScoped<LocationManagementService>();
 builder.Services.AddScoped<StoredIdentityResolver>();
 builder.Services.AddScoped<IPasswordHasher<ArgusUserEntity>, PasswordHasher<ArgusUserEntity>>();
 builder.Services.AddScoped<AccountService>();
-builder.Services.AddSingleton(new DirectoryRuntimeOptions { IsDevelopment = builder.Environment.IsDevelopment(), AllowPlaintext = builder.Configuration.GetValue<bool>("Directory:AllowPlaintext"), TrustedCertificatesDirectory = builder.Configuration["Directory:TrustedCertificatesDirectory"] });
-builder.Services.AddScoped<ILdapClient, LdapClient>();
-builder.Services.AddScoped<DirectoryService>();
-builder.Services.AddScoped<IDirectoryAuthenticator>(services => services.GetRequiredService<DirectoryService>());
+builder.Services.Configure<IISServerOptions>(options => options.AutomaticAuthentication = false);
+builder.Services.Configure<IISOptions>(options => options.AutomaticAuthentication = false);
+builder.Services.AddSingleton(new WindowsAuthenticationOptions { Enabled = builder.Configuration.GetValue<bool?>("Authentication:WindowsEnabled") ?? OperatingSystem.IsWindows() });
+builder.Services.AddSingleton<IWindowsGroupLookup, NativeWindowsGroupLookup>();
+builder.Services.AddScoped<IWindowsTokenReader, NativeWindowsTokenReader>();
+builder.Services.AddScoped<WindowsGroupMappingService>();
+builder.Services.AddScoped<WindowsSignInService>();
 var swisOptions = builder.Configuration.GetSection("SolarWinds").Get<SwisOptions>() ?? new SwisOptions();
 builder.Services.AddSingleton(swisOptions);
 builder.Services.AddSingleton(SolarWindsSyncGate.Shared);
@@ -135,6 +159,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 app.UseAuthentication();
+app.UseMiddleware<WindowsAuthenticationMiddleware>();
 app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
@@ -146,7 +171,15 @@ app.UseAuthorization();
 // build-time static asset manifest, so serve wwwroot files from disk too.
 app.UseStaticFiles();
 app.MapStaticAssets().AllowAnonymous();
-app.MapGet("/api/map/locations", (IArgusRepository repository) => Results.Ok(MapLocationFeed.Build(repository)))
+app.MapGet("/api/map/locations", (IArgusRepository repository, MonitoringViewService views, HttpContext context, string? view) =>
+{
+    try
+    {
+        var selected = ViewSelection.Select(context, views, "Map", view);
+        return (IResult)Results.Ok(MapLocationFeed.Build(views.Scope(repository, selected)));
+    }
+    catch (UnauthorizedAccessException) { return Results.Forbid(); }
+})
     .WithName("GetMapLocations");
 app.MapGet("/api/map/source", (PmTilesStore store) => store.Active is { } archive
     ? (IResult)Results.Ok(archive) : Results.Text("null", "application/json"));

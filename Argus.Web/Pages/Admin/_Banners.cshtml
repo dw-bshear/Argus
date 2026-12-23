@@ -1,0 +1,14 @@
+@model Argus.Web.Pages.Admin.SettingsModel
+<section class="panel-card monitoring-settings" id="settings-banners">
+    <h2>Banners</h2>
+
+    <form method="post" asp-page-handler="SaveBanner" data-banner-form>
+        <input type="hidden" name="revision" value="@Model.Monitoring.Revision" />
+        <partial name="_BannerFields" model="Model.Monitoring.GlobalBanner" />
+        <button class="button-link" type="submit">Save default banner</button>
+    </form>
+    <details class="setup-help">
+        <summary>Help</summary>
+        <p>Applies to dashboards and maps unless a view has its own banner. Display markings do not change access permissions.</p>
+    </details>
+</section>

@@ -28,12 +28,15 @@ public class NetworkInventoryTests
     public void Navigation_has_one_inventory_entry_and_two_real_subtabs()
     {
         var layout = Source("Pages/Shared/_Layout.cshtml");
-        Assert.Contains("asp-page=\"/Inventory\">Network Inventory", layout);
+        Assert.Contains("asp-page=\"/Inventory\">Node Inventory", layout);
+        var administratorNavigation = System.Text.RegularExpressions.Regex.Match(layout, "@if \\(User\\.IsInRole\\(\"Administrator\"\\)\\)[\\s\\S]*?\\{(?<body>[\\s\\S]*?)\\}").Groups["body"].Value;
+        Assert.Contains("asp-page=\"/Inventory\">Node Inventory", administratorNavigation);
+        Assert.DoesNotContain("Network Inventory", layout);
         Assert.DoesNotContain("asp-page=\"/Nodes\"", layout);
         Assert.DoesNotContain("asp-page=\"/Locations\"", layout);
         Assert.True(File.Exists(Path.Combine(Root, "Pages/Inventory.cshtml")));
         var shell = Source("Pages/Inventory/_Workspace.cshtml");
-        Assert.Contains("<h1>Network Inventory</h1>", shell);
+        Assert.Contains("<h1>Node Inventory</h1>", shell);
         Assert.Contains("role=\"tablist\"", shell);
         Assert.Equal(2, shell.Split("role=\"tab\"").Length - 1);
         Assert.Equal(2, shell.Split("role=\"tabpanel\"").Length - 1);
@@ -41,6 +44,23 @@ public class NetworkInventoryTests
         Assert.Contains(">SolarWinds Nodes</button>", shell);
         Assert.Contains("hidden=\"@(Model.SelectedTab != \"locations\")\"", shell);
         Assert.Contains("hidden=\"@(Model.SelectedTab != \"nodes\")\"", shell);
+    }
+
+    [Fact]
+    public void Location_sections_are_one_stack_with_creation_first_and_a_single_editable_list()
+    {
+        var locations = Source("Pages/Inventory/_Locations.cshtml");
+        var css = Source("wwwroot/css/site.css");
+        Assert.True(locations.IndexOf("Create location", StringComparison.Ordinal) < locations.IndexOf("foreach", StringComparison.Ordinal));
+        Assert.Equal(1, locations.Split("foreach (var location in Model.Locations)").Length - 1);
+        Assert.DoesNotContain("foreach (var location in Model.Dashboard.Locations)", locations);
+        Assert.DoesNotContain("Edit / disable locations", locations);
+        Assert.Contains("inventory-location-summary", locations);
+        Assert.Contains("location.IsActive", locations);
+        Assert.Contains("StatusText", locations);
+        Assert.Contains("location.Latitude", locations);
+        Assert.Contains("location.Longitude", locations);
+        Assert.Contains(".inventory-location-grid { display: grid; grid-template-columns: minmax(0, 1fr);", css);
     }
 
     [Fact]
@@ -79,7 +99,7 @@ public class NetworkInventoryTests
     [Fact]
     public void Legacy_locations_get_redirects_to_canonical_locations_tab()
     {
-        var page = new LocationsModel(null!, null!, null!);
+        var page = Page(null!, null!);
         var redirect = Assert.IsType<RedirectToPageResult>(page.OnGet());
         Assert.Equal("/Inventory", redirect.PageName);
         Assert.Equal("locations", redirect.RouteValues!["tab"]);
@@ -134,6 +154,6 @@ public class NetworkInventoryTests
     private static ArgusDbContext Context() => new(new DbContextOptionsBuilder<ArgusDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
     private static LocationsModel Page(ArgusDbContext db, IArgusRepository repository) => new(repository, db, new LocationManagementService(db, repository))
     {
-        PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Role, "User") }, "Test")) } }
+        PageContext = new PageContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Role, "Administrator") }, "Test")) } }
     };
 }

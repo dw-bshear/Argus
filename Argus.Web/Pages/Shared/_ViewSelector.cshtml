@@ -1,0 +1,16 @@
+@model Argus.Web.Services.ViewSelection
+@{ var autoOpen = Model.Selected.Kind == "Dashboard"; }
+<form method="get" class="monitoring-view-selector" data-auto-open="@autoOpen.ToString().ToLowerInvariant()" aria-label="Select @Model.Selected.Kind.ToLowerInvariant()">
+    <label for="monitoring-view">@Model.Selected.Kind</label>
+    <select id="monitoring-view" name="view" aria-label="@(autoOpen ? "Dashboard (opens on selection)" : null)">
+        @foreach(var view in Model.Available) { <option value="@view.Id" selected="@(view.Id==Model.Selected.Id)">@view.Name</option> }
+    </select>
+    @if (autoOpen)
+    {
+        <noscript><button type="submit" class="button-link">Open</button></noscript>
+    }
+    else
+    {
+        <button type="submit" class="button-link">Open</button>
+    }
+</form>

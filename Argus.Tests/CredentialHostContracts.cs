@@ -11,7 +11,7 @@ public class CredentialHostContracts
     [Fact] public void User_management_is_a_settings_section_with_search_and_all_three_roles()
     {
         var code = File.ReadAllText(Path.Combine(Root, "Argus.Web/Pages/Admin/Settings.cshtml"));
-        Assert.Contains("User Management", code); Assert.Contains("_UserManagement", code); Assert.Contains("_DirectorySettings", code);
+        Assert.Contains("User Management", code); Assert.Contains("_UserManagement", code); Assert.DoesNotContain("_DirectorySettings", code);
         var users = File.ReadAllText(Path.Combine(Root, "Argus.Web/Pages/Admin/_UserManagement.cshtml"));
         Assert.Contains("user-search", users); Assert.Contains("<table", users); Assert.Contains("Source", users); Assert.Contains("ResetPassword", users);
     }

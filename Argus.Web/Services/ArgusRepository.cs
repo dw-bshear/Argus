@@ -26,7 +26,8 @@ public sealed record WanLocationRecord(
     string Description,
     decimal Latitude,
     decimal Longitude,
-    IReadOnlyList<SolarWindsNode> Nodes);
+    IReadOnlyList<SolarWindsNode> Nodes,
+    int Id = 0);
 
 public sealed class EfArgusRepository : IArgusRepository
 {
@@ -57,7 +58,7 @@ public sealed class EfArgusRepository : IArgusRepository
                 location.Assignments
                     .OrderBy(assignment => assignment.Node.Caption)
                     .Select(assignment => ToDomainNode(assignment.Node, annotations.GetValueOrDefault(assignment.SolarWindsNodeId)))
-                    .ToArray()))
+                    .ToArray(), location.Id))
             .ToArray();
     }
 
@@ -297,7 +298,7 @@ public sealed record ArgusDashboard(IReadOnlyList<DashboardLocationCard> Locatio
                     location.Name,
                     location.Description,
                     summary.Health,
-                    summary.StatusText,
+                    summary.TotalNodeCount == 0 ? "No assignments" : $"{summary.UpNodeCount} of {summary.TotalNodeCount} up",
                     summary.TotalNodeCount,
                     summary.UpNodeCount,
                     summary.DownNodeCount,

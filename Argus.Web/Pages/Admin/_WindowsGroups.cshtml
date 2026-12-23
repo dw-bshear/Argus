@@ -1,0 +1,48 @@
+@model Argus.Web.Pages.Admin.SettingsModel
+<section class="windows-group-mappings" aria-labelledby="windows-groups-heading">
+    <h3 id="windows-groups-heading">Windows security-group access</h3>
+
+    @if (!Model.WindowsAuthenticationAvailable)
+    {
+        <p class="muted-note" role="status">Windows authentication is unavailable on this host.</p>
+    }
+    <form method="post" asp-page-handler="AddWindowsGroup" asp-fragment="settings-users" class="windows-group-form">
+        <input type="hidden" name="Q" value="@Model.Q" /><input type="hidden" name="UserRole" value="@Model.UserRole" /><input type="hidden" name="UserSource" value="@Model.UserSource" /><input type="hidden" name="UserStatus" value="@Model.UserStatus" />
+        <label for="windows-group-name">Domain security group <input id="windows-group-name" name="groupName" placeholder="DOMAIN\Argus-View" maxlength="256" aria-describedby="windows-group-help" required /></label>
+        <label for="windows-group-role">Access level <select id="windows-group-role" name="roleId"><option value="1">View</option><option value="2">User</option><option value="3">Administrator</option></select></label>
+        <button type="submit" class="button-link">Add group mapping</button>
+    </form>
+
+    @if (Model.WindowsGroups.Count == 0)
+    {
+        <p class="muted-note">No group mappings.</p>
+    }
+    else
+    {
+        <div class="user-table-scroll">
+            <table class="user-table windows-group-table">
+                <thead><tr><th scope="col">Security group</th><th scope="col">Access level</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                @foreach (var group in Model.WindowsGroups)
+                {
+                    <tr>
+                        <td><strong>@group.Name</strong><br /><code>@group.Sid</code></td>
+                        <td>@Argus.Web.Services.AccountService.RoleName(group.RoleId)</td>
+                        <td><form method="post" asp-page-handler="RemoveWindowsGroup" asp-fragment="settings-users">
+                            <input type="hidden" name="Q" value="@Model.Q" /><input type="hidden" name="UserRole" value="@Model.UserRole" /><input type="hidden" name="UserSource" value="@Model.UserSource" /><input type="hidden" name="UserStatus" value="@Model.UserStatus" />
+                            <input type="hidden" name="sid" value="@group.Sid" />
+                            <button type="submit" class="button-link" aria-label="Remove mapping for @group.Name">Remove mapping</button>
+                        </form></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    <details class="setup-help">
+        <summary>Group mapping help</summary>
+        <p id="windows-group-help">Use DOMAIN\group or a domain security-group SID. Group lookup requires a domain-connected Windows host.</p>
+        <p>Highest mapped role wins. No matching group means no access. Keep an enabled local recovery administrator.</p>
+        <p>Remove and re-add a mapping to change its role. Domain membership changes may require a fresh Windows sign-in.</p>
+    </details>
+</section>

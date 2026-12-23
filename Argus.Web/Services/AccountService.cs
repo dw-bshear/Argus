@@ -5,13 +5,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Argus.Web.Services;
-public interface IDirectoryAuthenticator
-{
-    Task<bool> AuthenticateAsync(ArgusUserEntity user, string password, CancellationToken ct = default);
-}
+
 // Single-worker mutation serialization; SQL also uses a serializable transaction.
 public static class IdentityMutationGate { public static readonly SemaphoreSlim Shared = new(1, 1); }
-public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserEntity> hasher, IDirectoryAuthenticator directory)
+public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserEntity> hasher)
 {
     private static readonly ArgusUserEntity Dummy = new();
     private static readonly string DummyHash = new PasswordHasher<ArgusUserEntity>().HashPassword(Dummy, Guid.NewGuid().ToString());
@@ -42,7 +39,7 @@ public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserE
         await MutateAsync(async () => {
             var key = Normalize(username);
             var user = await db.Users.SingleOrDefaultAsync(x => x.NormalizedUsername == key, ct);
-            if (user is null || !user.IsActive || user.DirectoryDisabled || RoleName(user.RoleId) is null || user.LockoutUntilUtc > DateTimeOffset.UtcNow) {
+            if (user is null || user.Source != "Local" || !user.IsActive || user.DirectoryDisabled || RoleName(user.RoleId) is null || user.LockoutUntilUtc > DateTimeOffset.UtcNow) {
                 hasher.VerifyHashedPassword(Dummy, DummyHash, password); return;
             }
             var verified = false;
@@ -50,7 +47,7 @@ public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserE
                 var verification = hasher.VerifyHashedPassword(user, user.PasswordHash, password);
                 verified = verification != PasswordVerificationResult.Failed;
                 if (verification == PasswordVerificationResult.SuccessRehashNeeded) user.PasswordHash = hasher.HashPassword(user, password);
-            } else if (user.Source == "Directory") verified = await directory.AuthenticateAsync(user, password, ct);
+            }
             if (verified) { user.FailedLoginCount = 0; user.LockoutUntilUtc = null; result = user; }
             else { user.FailedLoginCount++; if (user.FailedLoginCount >= 5) { user.LockoutUntilUtc = DateTimeOffset.UtcNow.AddMinutes(15); user.FailedLoginCount = 0; } }
             await db.SaveChangesAsync(ct);
@@ -73,10 +70,12 @@ public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserE
         await MutateAsync(async () => {
             await DemandAdminAsync(actorId); ValidateProfile(displayName, email, roleId);
             var user = await db.Users.FindAsync(id) ?? throw new ArgumentException("User not found.");
+            if (user.Source == "Directory") throw new ArgumentException("Legacy LDAP accounts are retired. Configure Windows group access instead.");
+            if (user.Source == "Windows" && roleId != user.RoleId) throw new ArgumentException("Windows account roles are managed by AD group mappings.");
             if (actorId == id && (!active || roleId != 3)) throw new ArgumentException("You cannot disable or demote your own administrator account.");
             if (user.IsActive && user.RoleId == 3 && (!active || roleId != 3) && !await db.Users.AnyAsync(x => x.Id != id && x.IsActive && !x.DirectoryDisabled && x.RoleId == 3)) throw new ArgumentException("Keep at least one active administrator.");
             if (user.IsActive && user.RoleId == 3 && user.Source == "Local" && (!active || roleId != 3) && !await db.Users.AnyAsync(x => x.Id != id && x.IsActive && x.RoleId == 3 && x.Source == "Local" && x.PasswordHash != null)) throw new ArgumentException("Keep at least one active local recovery administrator with a password.");
-            if (active && user.DirectoryDisabled) throw new ArgumentException("The directory account is unavailable. Sync it before activation.");
+            if (active && user.DirectoryDisabled) throw new ArgumentException("This account is unavailable. Review its Windows identity and access configuration.");
             user.DisplayName = displayName!.Trim(); user.Email = email?.Trim(); user.RoleId = roleId; user.IsActive = active; user.SecurityStamp = Guid.NewGuid().ToString("N");
             await db.SaveChangesAsync();
         });
@@ -98,12 +97,12 @@ public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserE
     }
     private void SetPassword(ArgusUserEntity user, string password)
     {
-        if (user.Source != "Local") throw new ArgumentException("Directory passwords must be changed in the directory.");
+        if (user.Source != "Local") throw new ArgumentException("Only local accounts have Argus-managed passwords. Change Windows passwords through your organization.");
         ValidatePassword(password); user.PasswordHash = hasher.HashPassword(user, password); user.SecurityStamp = Guid.NewGuid().ToString("N"); user.FailedLoginCount = 0; user.LockoutUntilUtc = null;
     }
     public static void ValidatePassword(string? password) { if (string.IsNullOrWhiteSpace(password) || password.Length is not (>= 12 and <= 1024)) throw new ArgumentException("Use a password between 12 and 1024 characters."); }
     private static void ValidateProfile(string? name, string? email, int role) { if (string.IsNullOrWhiteSpace(name) || name.Length > 256 || email?.Length > 256 || RoleName(role) is null) throw new ArgumentException("Choose a valid name, email and access level."); }
-    private async Task DemandAdminAsync(int id) { if (!await db.Users.AnyAsync(x => x.Id == id && x.IsActive && !x.DirectoryDisabled && x.RoleId == 3)) throw new UnauthorizedAccessException(); }
+    private async Task DemandAdminAsync(int id) { if (!await db.Users.AnyAsync(x => x.Id == id && x.IsActive && !x.DirectoryDisabled && x.RoleId == 3 && (x.Source == "Local" || x.Source == "Windows"))) throw new UnauthorizedAccessException(); }
     private async Task MutateAsync(Func<Task> work, CancellationToken ct = default)
     {
         if (!await IdentityMutationGate.Shared.WaitAsync(TimeSpan.FromSeconds(30), ct)) throw new InvalidOperationException("Account operations are busy. Try again.");

@@ -1,4 +1,24 @@
-﻿<!DOCTYPE html>
+﻿@inject Argus.Web.Services.MonitoringViewService NavigationViews
+@{
+    var navigationSignedIn = User.Identity?.IsAuthenticated == true;
+    var navigationAdministrator = navigationSignedIn && User.IsInRole("Administrator");
+    IReadOnlySet<string> navigationKinds = new HashSet<string>(StringComparer.Ordinal);
+    if (navigationSignedIn && !navigationAdministrator)
+    {
+        try
+        {
+            navigationKinds = NavigationViews.VisibleKinds(User, Argus.Web.Services.MonitoringViewService.Membership(Context));
+        }
+        catch (InvalidOperationException)
+        {
+            // Hide monitoring links on unavailable/invalid configuration; keep Account usable.
+        }
+    }
+    var navigationDashboard = navigationAdministrator || navigationKinds.Contains("Dashboard");
+    var navigationMap = navigationAdministrator || navigationKinds.Contains("Map");
+    var navigationHome = navigationDashboard ? "/Index" : navigationMap ? "/Map" : navigationSignedIn ? "/Account/Password" : "/Login";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -9,28 +29,38 @@
     <script>document.documentElement.dataset.theme = localStorage.getItem('argus-theme') || 'light';</script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/monitoring-views.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Argus.Web.styles.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
-    <header class="site-header">
+    <header class="site-header @(ViewData["ViewBanner"] is Argus.Web.Services.ViewBanner { Enabled: true } ? "has-view-banner" : "")">
         <nav class="navbar navbar-expand-lg argus-nav">
             <div class="container-fluid app-container">
-                <a class="navbar-brand brand" asp-area="" asp-page="/Index"><img class="brand-mark" src="~/images/brand/argus-peacock-128.png" asp-append-version="true" width="44" height="44" alt="" /> Argus</a>
+                <a class="navbar-brand brand" asp-area="" asp-page="@navigationHome"><img class="brand-mark" src="~/images/brand/argus-peacock-128.png" asp-append-version="true" width="44" height="44" alt="" /> Argus</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#argusNav" aria-controls="argusNav" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="argusNav">
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                        <li class="nav-item"><a class="nav-link" asp-page="/Index">Dashboard</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Map">Map</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Inventory">Network Inventory</a></li>
+                        @if (navigationDashboard)
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Index">Dashboard</a></li>
+                        }
+                        @if (navigationMap)
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Map">Map</a></li>
+                        }
                         @if (User.IsInRole("Administrator"))
                         {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Inventory">Node Inventory</a></li>
                             <li class="nav-item"><a class="nav-link" asp-page="/Admin/Settings">Settings</a></li>
                             <li class="nav-item"><a class="nav-link" asp-page="/Admin/MapTiles">Map data</a></li>
                         }
-                        <li class="nav-item"><a class="nav-link" asp-page="/Account/Password">Account</a></li>
+                        @if (navigationSignedIn)
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-page="/Account/Password">Account</a></li>
+                        }
                     </ul>
                     <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle light and dark mode">
                         <span>Light</span><span>Dark</span><i aria-hidden="true"></i>
@@ -49,6 +79,10 @@
                 </div>
             </div>
         </nav>
+        @if (ViewData["ViewBanner"] is Argus.Web.Services.ViewBanner { Enabled: true } banner)
+        {
+            <div class="view-banner bg-@banner.Background fg-@banner.Foreground" role="note">@banner.Text</div>
+        }
     </header>
     <div class="app-container page-shell">
         <main role="main">

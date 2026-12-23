@@ -5,10 +5,10 @@
         document.documentElement.dataset.inventoryPending = 'true';
 </script>
 <section class="page-header">
-    <h1>Network Inventory</h1>
+    <h1>Node Inventory</h1>
 </section>
 <div class="inventory-workspace" data-inventory-tabs>
-    <div class="inventory-tabs" role="tablist" aria-label="Network Inventory">
+    <div class="inventory-tabs" role="tablist" aria-label="Node Inventory">
         <button type="button" id="inventory-tab-locations" role="tab" aria-controls="inventory-locations" aria-selected="@(Model.SelectedTab == "locations" ? "true" : "false")" tabindex="@(Model.SelectedTab == "locations" ? 0 : -1)" data-inventory-tab="locations">Locations</button>
         <button type="button" id="inventory-tab-nodes" role="tab" aria-controls="inventory-nodes" aria-selected="@(Model.SelectedTab == "nodes" ? "true" : "false")" tabindex="@(Model.SelectedTab == "nodes" ? 0 : -1)" data-inventory-tab="nodes">SolarWinds Nodes</button>
     </div>

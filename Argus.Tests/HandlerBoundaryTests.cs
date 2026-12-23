@@ -8,7 +8,7 @@ namespace Argus.Tests;
 public class HandlerBoundaryTests
 {
     private static PageContext Context(string? role) => new() { HttpContext = new DefaultHttpContext { User = role is null ? new ClaimsPrincipal() : new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.Role,role) },"Test")) } };
-    [Theory] [InlineData(null)] [InlineData("View")] public async Task Location_handlers_deny_before_dependencies_or_writes(string? role)
+    [Theory] [InlineData(null)] [InlineData("View")] [InlineData("User")] public async Task Location_handlers_deny_before_dependencies_or_writes(string? role)
     {
         var model=new LocationsModel(null!,null!,null!) { PageContext=Context(role) };
         Assert.IsType<ForbidResult>(await model.OnPostSaveLocationAsync(null,"Forged","",0,0,true));
@@ -30,5 +30,12 @@ public class HandlerBoundaryTests
     {
         var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../Argus.Web/Pages"));
         Assert.Contains("GetSchemeAsync",File.ReadAllText(Path.Combine(root,"Logout.cshtml.cs")));
+    }
+    [Theory] [InlineData(null)] [InlineData("View")] [InlineData("User")]
+    public async Task Database_handlers_deny_before_probe_or_file_access(string? role)
+    {
+        var model = new SettingsModel(null!, null!) { PageContext = Context(role) };
+        Assert.IsType<ForbidResult>(await model.OnPostTestDatabaseAsync(new(), "fixture-secret", default));
+        Assert.IsType<ForbidResult>(await model.OnPostSaveDatabaseAsync(new(), "fixture-secret", default));
     }
 }

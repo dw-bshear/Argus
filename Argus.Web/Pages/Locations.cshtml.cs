@@ -3,20 +3,22 @@ using Argus.Web.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Argus.Web.Pages;
 
 // Retains legacy POST handlers while sharing the canonical inventory workflow.
+[Authorize(Policy = ArgusPolicies.AdministratorOnly)]
 public class LocationsModel(IArgusRepository repository, ArgusDbContext db, LocationManagementService management) : PageModel
 {
     public ArgusDashboard Dashboard { get; private set; } = new(Array.Empty<DashboardLocationCard>());
-    public bool CanManage => LocationManagementService.CanManage(User);
+    public bool CanManage => User.Identity?.IsAuthenticated == true && User.IsInRole("Administrator");
     public IReadOnlyList<ArgusLocationEntity> Locations { get; private set; } = [];
     public IReadOnlyList<ManagedNodeRecord> Nodes { get; private set; } = [];
     public string SelectedTab { get; private set; } = "locations";
     public int? EditingNodeId { get; private set; }
 
-    public virtual IActionResult OnGet(string? tab = null) => RedirectToPage("/Inventory", new { tab = "locations" });
+    public virtual IActionResult OnGet(string? tab = null) => CanManage ? RedirectToPage("/Inventory", new { tab = "locations" }) : Forbid();
 
     protected void LoadInventory(string? tab)
     {

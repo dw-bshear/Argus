@@ -1,25 +1,14 @@
 @model Argus.Web.Pages.LocationsModel
+@{
+    var summaries = Model.Dashboard.Locations.ToDictionary(location => location.Name);
+}
 <header class="inventory-heading">
     <h2>Locations</h2>
-
 </header>
 <div class="inventory-location-grid">
-    <section class="panel-card">
-        <h3>Current locations</h3>
-        @if (Model.Dashboard.Locations.Count == 0) { <p class="muted-note">No active locations yet.</p> }
-        @foreach (var location in Model.Dashboard.Locations)
-        {
-            var statusClass = location.Health.ToString().ToLowerInvariant();
-            <div class="location-row">
-                <span class="status-dot @statusClass" aria-hidden="true"></span>
-                <div><strong>@location.Name</strong><span>@location.StatusText</span></div>
-                <small>@location.Latitude, @location.Longitude</small>
-            </div>
-        }
-    </section>
     @if (Model.CanManage)
     {
-        <section class="panel-card">
+        <section class="panel-card" id="create-location">
             <h3>Create location</h3>
             <form method="post" asp-page="/Inventory" asp-page-handler="SaveLocation" class="inventory-form">
                 <label>Name <input name="name" required maxlength="160" /></label>
@@ -31,15 +20,28 @@
             </form>
         </section>
     }
-</div>
-@if (Model.CanManage)
-{
-    <section class="panel-card inventory-location-editor">
-        <h3>Edit / disable locations</h3>
+    <section class="panel-card inventory-location-editor" id="current-locations">
+        <h3>Current locations</h3>
+        @if (Model.Locations.Count == 0) { <p class="muted-note">No locations yet.</p> }
         @foreach (var location in Model.Locations)
         {
+            var health = summaries.GetValueOrDefault(location.Name);
+            var statusClass = health?.Health.ToString().ToLowerInvariant() ?? "unknown";
             <details class="inventory-disclosure">
-                <summary>@location.Name <span class="muted-note">— @(location.IsActive ? "Active" : "Disabled")</span></summary>
+                <summary class="inventory-location-summary">
+                    <span class="status-dot @statusClass" aria-hidden="true"></span>
+                    <span class="inventory-location-identity">
+                        <strong>@location.Name</strong>
+                        <small>@(location.IsActive ? health?.StatusText ?? "No assignments" : "Not included in dashboard")</small>
+                    </span>
+                    <span class="inventory-location-meta">
+                        <span>@(location.IsActive ? "Active" : "Disabled")</span>
+                        <small>@location.Latitude, @location.Longitude</small>
+                    </span>
+                    <span class="inventory-location-action">Edit</span>
+                </summary>
+                @if (Model.CanManage)
+                {
                 <form method="post" asp-page="/Inventory" asp-page-handler="SaveLocation" class="inventory-form">
                     <input name="id" value="@location.Id" type="hidden" />
                     <label>Name <input name="name" value="@location.Name" required maxlength="160" /></label>
@@ -49,7 +51,8 @@
                     <label class="inventory-checkbox">Active <input name="active" type="checkbox" value="true" checked="@location.IsActive" /></label>
                     <button type="submit" class="button-link">Save location</button>
                 </form>
+                }
             </details>
         }
     </section>
-}
+</div>

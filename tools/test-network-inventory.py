@@ -87,10 +87,10 @@ class Client:
         return response.status, response.headers, response.read().decode('utf-8', errors='replace')
 
     def login(self, username, password):
-        status, _, html = self.request('/Login')
+        status, _, html = self.request('/LocalLogin')
         assert status == 200, f'Login GET: {status}'
         token = next(f['fields']['__RequestVerificationToken'] for f in Markup(html).forms if '__RequestVerificationToken' in f['fields'])
-        status, _, _ = self.request('/Login', {'Username': username, 'Password': password, '__RequestVerificationToken': token})
+        status, _, _ = self.request('/LocalLogin', {'Username': username, 'Password': password, '__RequestVerificationToken': token})
         assert status == 302, f'Credential login: {status}'
 
 
@@ -101,7 +101,7 @@ def panel(html, expected):
         attrs = markup.panels[f'inventory-{name}']
         assert ('hidden' not in attrs) == (name == expected), f'{name} panel visibility'
         assert markup.tabs[f'inventory-tab-{name}']['aria-selected'] == str(name == expected).lower()
-    assert '<h1>Network Inventory</h1>' in html
+    assert '<h1>Node Inventory</h1>' in html
     assert 'Prism/Argus' not in html
     return markup
 
@@ -117,6 +117,20 @@ def run(base, read_only=False, credentials=None):
     for role in ('View', 'User', 'Administrator'):
         client = Client(base)
         client.login(credentials[role]['username'], credentials[role]['password'])
+        if role != 'Administrator':
+            for route in ('/Inventory', '/Inventory?tab=nodes', '/Locations', '/Nodes'):
+                status, headers, body = client.request(route)
+                assert status == 302 and '/AccessDenied' in headers['Location'], f'{role} {route}: {status}'
+                assert 'handler=SaveLocation' not in body
+            status, _, body = client.request('/')
+            assert status == 200 and 'href="/Inventory"' not in body
+            token = next(f['fields']['__RequestVerificationToken'] for f in Markup(body).forms if '__RequestVerificationToken' in f['fields'])
+            for route in ('/Inventory', '/Locations', '/Nodes'):
+                for handler in ('Assign', 'Annotate', 'SaveLocation'):
+                    status, headers, _ = client.request(f'{route}?handler={handler}', {'__RequestVerificationToken': token, 'nodeId': '42', 'locationId': '-1', 'name': 'Forged'})
+                    assert status == 302 and '/AccessDenied' in headers['Location'], f'{role} {route}/{handler}: {status}'
+            print(f'PASS {role} inventory/legacy GETs and valid-antiforgery writes denied; navigation hidden')
+            continue
         for route, expected in (('/Inventory', 'locations'), ('/Inventory?tab=nodes', 'nodes'), ('/Inventory?tab=locations', 'locations'), ('/Inventory?tab=invalid', 'locations')):
             status, _, html = client.request(route)
             assert status == 200, f'{role} {route}: {status}'
@@ -128,66 +142,57 @@ def run(base, read_only=False, credentials=None):
         status, _, html = client.request('/Inventory?tab=nodes')
         markup = panel(html, 'nodes')
         handlers = [f for f in markup.forms if 'handler=' in f['action']]
-        if role == 'View':
-            assert not handlers, 'View must not see management forms'
-            token = next(f['fields']['__RequestVerificationToken'] for f in markup.forms if '__RequestVerificationToken' in f['fields'])
+        # Both semantic validation and model-binding errors must keep Nodes visible.
+        token = handlers[0]['fields']['__RequestVerificationToken']
+        for handler, fields, expected in (
+            ('Assign', {'nodeId': '42', 'locationId': '-1'}, 'nodes'),
+            ('Assign', {'nodeId': 'not-a-number', 'locationId': '-1'}, 'nodes'),
+            ('Annotate', {'nodeId': '42', 'friendlyName': 'x' * 257}, 'nodes'),
+            ('SaveLocation', {'name': '', 'latitude': '0', 'longitude': '0'}, 'locations')):
             for route in ('/Inventory', '/Locations'):
-                for handler in ('Assign', 'Annotate', 'SaveLocation'):
-                    status, headers, _ = client.request(f'{route}?handler={handler}', {'__RequestVerificationToken': token, 'nodeId': '42', 'locationId': '-1', 'name': 'Forged'})
-                    assert status == 302 and '/AccessDenied' in headers['Location'], f'View {route}/{handler}: {status}'
-            print('PASS View sees inventory without controls; canonical/legacy writes denied')
-        else:
-            # Both semantic validation and model-binding errors must keep Nodes visible.
-            token = handlers[0]['fields']['__RequestVerificationToken']
-            for handler, fields, expected in (
-                ('Assign', {'nodeId': '42', 'locationId': '-1'}, 'nodes'),
-                ('Assign', {'nodeId': 'not-a-number', 'locationId': '-1'}, 'nodes'),
-                ('Annotate', {'nodeId': '42', 'friendlyName': 'x' * 257}, 'nodes'),
-                ('SaveLocation', {'name': '', 'latitude': '0', 'longitude': '0'}, 'locations')):
+                status, _, html = client.request(f'{route}?handler={handler}', fields | {'__RequestVerificationToken': token})
+                assert status == 200, f'{role} validation {handler}: {status}'
+                panel(html, expected)
+                assert 'validation-summary-errors' in html
+        if not read_only:
+            # Real create/edit/disable lifecycle is restricted to disposable data.
+            import uuid
+            probe_name = f'Inventory smoke {uuid.uuid4().hex[:12]}'
+            create = next(f for f in handlers if 'handler=SaveLocation' in f['action'] and 'id' not in f['fields'])
+            fields = {'name': probe_name, 'description': 'Temporary acceptance probe', 'latitude': '12.5', 'longitude': '-45.5', 'active': 'true', '__RequestVerificationToken': create['fields']['__RequestVerificationToken']}
+            status, headers, _ = client.request('/Inventory?handler=SaveLocation', fields)
+            assert status == 302 and headers['Location'] == '/Inventory?tab=locations'
+            status, _, html = client.request(headers['Location'])
+            saved = panel(html, 'locations')
+            edit = next(f for f in saved.forms if 'handler=SaveLocation' in f['action'] and f['fields'].get('name') == probe_name)
+            from decimal import Decimal
+            assert Decimal(edit['fields']['latitude']) == Decimal('12.5') and Decimal(edit['fields']['longitude']) == Decimal('-45.5')
+            edited = edit['fields'] | {'name': probe_name + ' edited', 'description': 'Verified update'}
+            edited.pop('active')
+            status, headers, _ = client.request('/Inventory?handler=SaveLocation', edited)
+            assert status == 302 and headers['Location'] == '/Inventory?tab=locations'
+            status, _, html = client.request(headers['Location'])
+            saved = panel(html, 'locations')
+            readback = next(f for f in saved.forms if f['fields'].get('id') == edit['fields']['id'])
+            assert readback['fields']['name'] == probe_name + ' edited'
+            assert readback['fields']['description'] == 'Verified update'
+            assert 'active' not in readback['fields'], 'Disable must persist'
+            print(f'PASS {role} create/edit/disable location lifecycle readback')
+            for handler, expected in (('Assign', 'nodes'), ('Annotate', 'nodes'), ('SaveLocation', 'locations')):
+                form = next(f for f in handlers if f'handler={handler}' in f['action'] and (handler != 'Assign' or f['fields'].get('locationId')) and (handler != 'SaveLocation' or 'id' in f['fields']))
                 for route in ('/Inventory', '/Locations'):
-                    status, _, html = client.request(f'{route}?handler={handler}', fields | {'__RequestVerificationToken': token})
-                    assert status == 200, f'{role} validation {handler}: {status}'
-                    panel(html, expected)
-                    assert 'validation-summary-errors' in html
-            if not read_only:
-                # Real create/edit/disable lifecycle is restricted to disposable data.
-                import uuid
-                probe_name = f'Inventory smoke {uuid.uuid4().hex[:12]}'
-                create = next(f for f in handlers if 'handler=SaveLocation' in f['action'] and 'id' not in f['fields'])
-                fields = {'name': probe_name, 'description': 'Temporary acceptance probe', 'latitude': '12.5', 'longitude': '-45.5', 'active': 'true', '__RequestVerificationToken': create['fields']['__RequestVerificationToken']}
-                status, headers, _ = client.request('/Inventory?handler=SaveLocation', fields)
-                assert status == 302 and headers['Location'] == '/Inventory?tab=locations'
-                status, _, html = client.request(headers['Location'])
-                saved = panel(html, 'locations')
-                edit = next(f for f in saved.forms if 'handler=SaveLocation' in f['action'] and f['fields'].get('name') == probe_name)
-                from decimal import Decimal
-                assert Decimal(edit['fields']['latitude']) == Decimal('12.5') and Decimal(edit['fields']['longitude']) == Decimal('-45.5')
-                edited = edit['fields'] | {'name': probe_name + ' edited', 'description': 'Verified update'}
-                edited.pop('active')
-                status, headers, _ = client.request('/Inventory?handler=SaveLocation', edited)
-                assert status == 302 and headers['Location'] == '/Inventory?tab=locations'
-                status, _, html = client.request(headers['Location'])
-                saved = panel(html, 'locations')
-                readback = next(f for f in saved.forms if f['fields'].get('id') == edit['fields']['id'])
-                assert readback['fields']['name'] == probe_name + ' edited'
-                assert readback['fields']['description'] == 'Verified update'
-                assert 'active' not in readback['fields'], 'Disable must persist'
-                print(f'PASS {role} create/edit/disable location lifecycle readback')
-                for handler, expected in (('Assign', 'nodes'), ('Annotate', 'nodes'), ('SaveLocation', 'locations')):
-                    form = next(f for f in handlers if f'handler={handler}' in f['action'] and (handler != 'Assign' or f['fields'].get('locationId')) and (handler != 'SaveLocation' or 'id' in f['fields']))
-                    for route in ('/Inventory', '/Locations'):
-                        status, headers, _ = client.request(f'{route}?handler={handler}', form['fields'])
-                        assert status == 302, f'{role} successful {handler}: {status}'
-                        assert headers['Location'] == f'/Inventory?tab={expected}'
-                        status, _, html = client.request(headers['Location'])
-                        assert status == 200
-                        saved = panel(html, expected)
-                        identity = 'id' if handler == 'SaveLocation' else 'nodeId'
-                        readback = next(f for f in saved.forms if f'handler={handler}' in f['action'] and f['fields'].get(identity) == form['fields'][identity])
-                        public_fields = lambda f: {k: v for k, v in f['fields'].items() if k != '__RequestVerificationToken'}
-                        assert public_fields(readback) == public_fields(form), f'{handler} readback differs'
-            outcome = 'GETs and validation (no successful writes)' if read_only else 'GETs, validation and successful posts/readback'
-            print(f'PASS {role} canonical/legacy {outcome} preserve panels')
+                    status, headers, _ = client.request(f'{route}?handler={handler}', form['fields'])
+                    assert status == 302, f'{role} successful {handler}: {status}'
+                    assert headers['Location'] == f'/Inventory?tab={expected}'
+                    status, _, html = client.request(headers['Location'])
+                    assert status == 200
+                    saved = panel(html, expected)
+                    identity = 'id' if handler == 'SaveLocation' else 'nodeId'
+                    readback = next(f for f in saved.forms if f'handler={handler}' in f['action'] and f['fields'].get(identity) == form['fields'][identity])
+                    public_fields = lambda f: {k: v for k, v in f['fields'].items() if k != '__RequestVerificationToken'}
+                    assert public_fields(readback) == public_fields(form), f'{handler} readback differs'
+        outcome = 'GETs and validation (no successful writes)' if read_only else 'GETs, validation and successful posts/readback'
+        print(f'PASS {role} canonical/legacy {outcome} preserve panels')
         for asset in markup.assets:
             if '/css/site.css' in asset or '/js/inventory-tabs.js' in asset:
                 status, headers, content = client.request(asset)

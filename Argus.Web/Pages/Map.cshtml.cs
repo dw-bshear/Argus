@@ -1,21 +1,25 @@
 using Argus.Web.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Argus.Web.Pages;
 
-public class MapModel : PageModel
+public class MapModel(IArgusRepository repository, MonitoringViewService views) : PageModel
 {
-    private readonly IArgusRepository _repository;
-
-    public MapModel(IArgusRepository repository)
-    {
-        _repository = repository;
-    }
-
     public ArgusDashboard Dashboard { get; private set; } = new(Array.Empty<DashboardLocationCard>());
-
-    public void OnGet()
+    public MonitoringView SelectedView { get; private set; } = new();
+    public IReadOnlyList<MonitoringView> AvailableViews { get; private set; } = [];
+    public IActionResult OnGet(string? view = null)
     {
-        Dashboard = ArgusDashboard.Build(_repository);
+        try
+        {
+            AvailableViews = views.Visible(User,"Map",MonitoringViewService.Membership(HttpContext));
+            SelectedView = ViewSelection.Select(HttpContext,views,"Map",view);
+            ViewData["ViewBanner"] = views.Banner(SelectedView);
+            ViewData["ViewSelection"] = new ViewSelection(SelectedView,AvailableViews);
+            Dashboard = ArgusDashboard.Build(views.Scope(repository,SelectedView));
+            return Page();
+        }
+        catch(UnauthorizedAccessException) { return Forbid(); }
     }
 }

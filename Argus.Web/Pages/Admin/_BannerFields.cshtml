@@ -1,0 +1,16 @@
+@model Argus.Web.Services.ViewBanner
+@using Argus.Web.Services
+<fieldset class="banner-fields">
+    <legend>Banner appearance</legend>
+    <label class="view-checkbox"><input type="checkbox" name="enabled" value="true" checked="@Model.Enabled" /> Enable banner</label>
+    <label>Text <input name="bannerText" value="@Model.Text" maxlength="240" /></label>
+    <div class="view-rule-row">
+        <label>Background <select name="background">
+            @foreach(var color in MonitoringViewService.Colors) { <option value="@color" selected="@(color==Model.Background)">@color</option> }
+        </select></label>
+        <label>Text color <select name="foreground">
+            @foreach(var color in MonitoringViewService.Colors) { <option value="@color" selected="@(color==Model.Foreground)">@color</option> }
+        </select></label>
+    </div>
+    <div class="banner-preview view-banner bg-@Model.Background fg-@Model.Foreground" data-banner-preview role="status">@(Model.Enabled?Model.Text:"Banner disabled")</div>
+</fieldset>

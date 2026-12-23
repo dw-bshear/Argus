@@ -8,8 +8,7 @@ namespace Argus.Tests;
 public class CredentialAccessTests
 {
     private static ArgusDbContext Db() => new(new DbContextOptionsBuilder<ArgusDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-    private static AccountService Service(ArgusDbContext db) => new(db, new PasswordHasher<ArgusUserEntity>(), new NoDirectory());
-    private sealed class NoDirectory : IDirectoryAuthenticator { public Task<bool> AuthenticateAsync(ArgusUserEntity user, string password, CancellationToken ct = default) => Task.FromResult(false); }
+    private static AccountService Service(ArgusDbContext db) => new(db, new PasswordHasher<ArgusUserEntity>());
     [Fact] public async Task Bootstrap_hashes_once_and_preserves_changed_password_and_disabled_state()
     {
         using var db = Db(); await ArgusDbSeeder.SeedAsync(db); var service = Service(db);
@@ -57,7 +56,7 @@ public class CredentialAccessTests
     [Fact] public void Login_is_standalone_without_role_picker_and_navigation_is_permission_gated()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Argus.Web"));
-        var login = File.ReadAllText(Path.Combine(root, "Pages/Login.cshtml"));
+        var login = File.ReadAllText(Path.Combine(root, "Pages/LocalLogin.cshtml"));
         Assert.Contains("_LoginLayout", login); Assert.Contains("Username", login); Assert.Contains("type=\"password\"", login); Assert.DoesNotContain("asp-for=\"Role\"", login);
         var layout = File.ReadAllText(Path.Combine(root, "Pages/Shared/_Layout.cshtml")); Assert.Contains("User.IsInRole(\"Administrator\")", layout);
         var standalone = File.ReadAllText(Path.Combine(root, "Pages/Shared/_LoginLayout.cshtml")); Assert.DoesNotContain("<nav", standalone); Assert.DoesNotContain("Identity", standalone); Assert.DoesNotContain("/Admin", standalone);
@@ -85,7 +84,7 @@ public class CredentialAccessTests
     {
         using var db = Db(); await ArgusDbSeeder.SeedAsync(db); var service = Service(db); await service.BootstrapAsync("password1234");
         var admin = await db.Users.SingleAsync(); var id = await service.CreateLocalAsync(admin.Id, "directory-admin", "Directory admin", null, 3, "password1234");
-        var directory = (await db.Users.FindAsync(id))!; directory.Source = "Directory"; directory.PasswordHash = null; await db.SaveChangesAsync();
+        var directory = (await db.Users.FindAsync(id))!; directory.Source = "Windows"; directory.PasswordHash = null; await db.SaveChangesAsync();
         await Assert.ThrowsAsync<ArgumentException>(() => service.EditAsync(id, admin.Id, "Administrator", null, 3, false));
     }
     [Fact] public async Task Settings_invalid_model_binding_cannot_disable_an_active_user()

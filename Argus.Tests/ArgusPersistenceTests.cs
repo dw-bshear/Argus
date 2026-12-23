@@ -69,7 +69,29 @@ public class ArgusPersistenceTests
 
         var dallas = Assert.Single(dashboard.Locations, card => card.Name == "Dallas");
         Assert.Equal(LocationHealth.Red, dallas.Health);
-        Assert.Equal("0 of 2 nodes up", dallas.StatusText);
+        Assert.Equal("0 of 2 up", dallas.StatusText);
+    }
+
+    [Theory]
+    [InlineData(12, 10, "10 of 12 up")]
+    [InlineData(1, 1, "1 of 1 up")]
+    [InlineData(1, 0, "0 of 1 up")]
+    [InlineData(0, 0, "No assignments")]
+    public async Task Dashboard_location_counts_omit_technical_node_terminology(int total, int up, string expected)
+    {
+        await using var db = CreateContext();
+        var repository = new EfArgusRepository(db);
+        var locationId = await repository.CreateLocationAsync("Test site", "", 10m, 20m);
+        for (var id = 1; id <= total; id++)
+        {
+            await repository.UpsertSolarWindsNodeAsync(new SolarWindsNode(id, $"TEST-{id}", $"10.0.0.{id}", id <= up ? NodeStatus.Up : NodeStatus.Down));
+            await repository.AssignNodeToLocationAsync(id, locationId);
+        }
+
+        var card = Assert.Single(ArgusDashboard.Build(repository).Locations);
+        Assert.Equal(expected, card.StatusText);
+        Assert.Equal(total, card.TotalNodeCount);
+        Assert.Equal(up, card.UpNodeCount);
     }
 
     [Fact]

@@ -1,0 +1,21 @@
+@page
+@model Argus.Web.Pages.LocalLoginModel
+@{
+    Layout = "_LoginLayout";
+    ViewData["Title"] = "Local sign in";
+}
+<section class="panel-card credential-login">
+    <picture class="login-brand">
+        <source srcset="@Url.Content("~/images/brand/argus-peacock-primary-dark.webp")" type="image/webp" />
+        <img src="~/images/brand/argus-peacock-primary-dark.png" asp-append-version="true" width="487" height="630" alt="Argus" />
+    </picture>
+    <h1>Local sign in</h1>
+    <form method="post" class="tile-import-form">
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        <input type="hidden" asp-for="ReturnUrl" />
+        <label asp-for="Username">Username <input asp-for="Username" autocomplete="username" maxlength="256" required /></label>
+        <label for="Password">Password <input id="Password" name="Password" type="password" autocomplete="current-password" maxlength="1024" required /></label>
+        <button class="button-link" type="submit">Sign in</button>
+    </form>
+    <p class="muted-note"><a asp-page="/Login">Return to Windows sign in</a></p>
+</section>

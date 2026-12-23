@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="~/lib/leaflet.markercluster/MarkerCluster.Default.css" asp-append-version="true" />
 }
 
+<partial name="_ViewSelector" model="@((ViewSelection)ViewData["ViewSelection"]!)" />
 <section class="page-header">
     <h1>Map</h1>
 </section>
@@ -18,7 +19,7 @@
 <div class="leaflet-map-shell map-fullscreen-card">
     <div id="argus-map"
          class="argus-leaflet-map"
-         data-map-locations-url="/api/map/locations"
+         data-map-locations-url="@Url.Content("~/api/map/locations")?view=@Model.SelectedView.Id"
          data-tile-url="/map-tiles/{z}/{x}/{y}.png"
          data-initial-zoom="@MapDefaults.InitialZoom"
          data-min-zoom="@MapDefaults.MinimumZoom"

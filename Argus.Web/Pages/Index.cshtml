@@ -4,23 +4,21 @@
     ViewData["Title"] = "WAN Health";
 }
 
-<section class="hero-panel">
-    <div>
-        <h1>Dashboard</h1>
-    </div>
-    <div class="hero-metrics" aria-label="Location manager work queue">
-        <div><strong>@Model.WorkQueue.TotalNodeCount</strong><span>Total nodes</span></div>
-        <div><strong>@Model.WorkQueue.AssignedNodeCount</strong><span>Assigned</span></div>
-        <div><strong>@Model.WorkQueue.UnassignedNodeCount</strong><span>Unassigned</span></div>
-    </div>
-</section>
+<partial name="_ViewSelector" model="@((ViewSelection)ViewData["ViewSelection"]!)" />
 
-<p class="muted-note">SolarWinds sync: @(Model.LastSync?.Status ?? "Not yet run") · @(Model.LastSync?.FinishedUtc?.ToString("u") ?? "No completed sync") — @(Model.LastSync?.Message ?? "Showing cached inventory.")</p>
+@if (Model.LastSuccessfulSyncUtc.HasValue)
+{
+    <p class="muted-note">Status sync completed: · @Model.LastSuccessfulSyncUtc?.ToString("u")</p>
+}
+else
+{
+    <p class="muted-note">Awaiting first status update.</p>
+}
 <section class="section-heading">
     <div>
-        <h2>WAN locations</h2>
+        <h1 class="h2">WAN locations</h1>
     </div>
-    <a class="button-link" asp-page="/Map">Open map</a>
+
 </section>
 
 <div class="location-grid">
@@ -43,3 +41,7 @@
     </article>
 }
 </div>
+
+@section Scripts {
+    <script src="~/js/monitoring-views.js" asp-append-version="true"></script>
+}

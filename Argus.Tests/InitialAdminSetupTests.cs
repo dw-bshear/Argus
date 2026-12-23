@@ -8,11 +8,7 @@ namespace Argus.Tests;
 public class InitialAdminSetupTests
 {
     private static ArgusDbContext Db() => new(new DbContextOptionsBuilder<ArgusDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-    private static AccountService Service(ArgusDbContext db) => new(db, new PasswordHasher<ArgusUserEntity>(), new NoDirectory());
-    private sealed class NoDirectory : IDirectoryAuthenticator
-    {
-        public Task<bool> AuthenticateAsync(ArgusUserEntity user, string password, CancellationToken ct = default) => Task.FromResult(false);
-    }
+    private static AccountService Service(ArgusDbContext db) => new(db, new PasswordHasher<ArgusUserEntity>());
 
     [Fact]
     public async Task Fresh_setup_prompts_and_creates_password_backed_admin()

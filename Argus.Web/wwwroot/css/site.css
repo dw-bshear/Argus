@@ -147,11 +147,19 @@ html[data-inventory-pending] .inventory-workspace { visibility: hidden; }
 .inventory-heading { margin: 1rem 0; }
 .inventory-heading h2 { font-size: 1.4rem; }
 .inventory-heading p { margin-bottom: .5rem; }
-.inventory-location-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 1rem; }
+.inventory-location-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .inventory-workspace .panel-card { padding: 1rem; min-width: 0; }
 .inventory-workspace h3 { font-size: 1.1rem; }
-.inventory-location-editor { margin-top: 1rem; }
+.inventory-location-editor { margin-top: 0; }
 .inventory-disclosure { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.inventory-location-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: .75rem; align-items: center; list-style: none; }
+.inventory-location-summary::-webkit-details-marker { display: none; }
+.inventory-location-identity { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.inventory-location-identity small, .inventory-location-meta { color: var(--muted); font-weight: 400; }
+.inventory-location-meta { display: grid; justify-items: end; font-size: .85rem; }
+.inventory-location-action { color: var(--brand-strong); font-size: .85rem; }
+.inventory-location-action::after { content: " +"; }
+.inventory-disclosure[open] .inventory-location-action::after { content: " −"; }
 .inventory-workspace summary { cursor: pointer; color: var(--text); font-weight: 700; }
 .inventory-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; gap: .75rem; margin-top: .85rem; }
 .inventory-form label { display: grid; gap: .3rem; min-width: 0; font-weight: 650; }
@@ -172,6 +180,9 @@ html[data-inventory-pending] .inventory-workspace { visibility: hidden; }
   .inventory-tabs button { flex: 1; padding: .6rem; }
   .inventory-workspace .location-row { grid-template-columns: auto minmax(0, 1fr); }
   .inventory-workspace .location-row small { grid-column: 2; }
+  .inventory-location-summary { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .inventory-location-meta { grid-column: 2; grid-row: 2; justify-items: start; }
+  .inventory-location-action { grid-column: 3; grid-row: 1; }
 }
 
 @media (max-width: 850px) {

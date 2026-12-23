@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutating credential/LDAP acceptance probe. ONLY an explicitly disposable loopback staging host.
+"""Mutating local recovery/auth-boundary probe. ONLY an explicitly disposable loopback staging host.
 Credentials stay in protected files outside the repository; never print passwords/cookies/tokens.
 """
 import argparse
@@ -28,12 +28,12 @@ def post(client, handler, fields=None):
     return client.request('/Admin/Settings?handler=' + handler, (fields or {}) | {'__RequestVerificationToken': token(client)})
 
 def login(client, username, password, redirect=None):
-    t = token(client, '/Login')
+    t = token(client, '/LocalLogin')
     fields = {'Username': username, 'Password': password, '__RequestVerificationToken': t}
     if redirect: fields['ReturnUrl'] = redirect
-    result = client.request('/Login', fields)
+    result = client.request('/LocalLogin', fields)
     if result[0] == 429:
-        time.sleep(61); fields['__RequestVerificationToken'] = token(client, '/Login'); result = client.request('/Login', fields)
+        time.sleep(61); fields['__RequestVerificationToken'] = token(client, '/LocalLogin'); result = client.request('/LocalLogin', fields)
     return result
 
 def uid(client, name):
@@ -48,19 +48,20 @@ def readback(client, headers):
 
 def run(args):
     assert args.disposable and args.base_url == 'http://127.0.0.1:5092', 'Probe permits only explicitly disposable local staging :5092'
+    assert not args.credentials_file.resolve().is_relative_to(Path(__file__).resolve().parents[1]), 'Keep fixture credentials outside the repository'
     anonymous = Client(args.base_url)
     for route in ('/', '/Map', '/Inventory', '/Admin/Settings', '/Admin/MapTiles', '/api/map/locations', '/Account/Password'):
         status, headers, _ = anonymous.request(route)
         assert status == 302 and '/Login' in headers['Location'], f'Anonymous {route}: {status}'
-    status, _, html = anonymous.request('/Login')
+    status, _, html = anonymous.request('/LocalLogin')
     assert status == 200 and '<nav' not in html and 'Dashboard' not in html and 'Network Inventory' not in html and 'identity-chip' not in html
     assert 'name="Role"' not in html and 'name="Username"' in html and 'name="Password"' in html
     for asset in Markup(html).assets:
         status, headers, content = anonymous.request(asset)
         assert status == 200 and len(content) > 100 and 'text/html' not in headers.get('Content-Type', ''), asset
-    assert anonymous.request('/Login', {'Username': 'admin', 'Password': 'password1234'})[0] == 400
+    assert anonymous.request('/LocalLogin', {'Username': 'admin', 'Password': 'password1234'})[0] == 400
     for fields in ({'Username': 'admin', 'Password': 'wrong'}, {'Role': 'Administrator'}):
-        status, _, body = anonymous.request('/Login', fields | {'__RequestVerificationToken': token(anonymous, '/Login')})
+        status, _, body = anonymous.request('/LocalLogin', fields | {'__RequestVerificationToken': token(anonymous, '/LocalLogin')})
         assert status == 200 and 'Sign in failed.' in body
     print('PASS anonymous routes redirect; standalone Login and assets; antiforgery 400; wrong credentials and forged role denied')
     admin = Client(args.base_url)
@@ -68,9 +69,9 @@ def run(args):
     if args.credentials_file.exists(): initial = json.loads(args.credentials_file.read_text())['Administrator']['password']
     status, headers, _ = login(admin, 'admin', initial, 'https://untrusted.invalid/')
     assert status == 302 and headers['Location'] == '/', 'Bootstrap admin/open redirect'
-    assert '<nav' not in admin.request('/Login')[2], 'Authenticated Login must remain standalone'
+    assert '<nav' not in admin.request('/LocalLogin')[2], 'Local recovery login must remain standalone'
     status, _, html = admin.request('/Admin/Settings')
-    assert status == 200 and 'User Management' in html and 'name="config.BindDn"' in html and 'name="bindPassword"' in html
+    assert status == 200 and 'User Management' in html and 'AddWindowsGroup' in html and 'name="bindPassword"' not in html
     credentials = {'Administrator': {'username': 'admin', 'password': initial}}
     names = {}
     suffix = secrets.token_hex(4)
@@ -89,23 +90,20 @@ def run(args):
     for role in ('View', 'User'):
         client = Client(args.base_url); status, _, _ = login(client, names[role], credentials[role]['password']); assert status == 302
         active_clients[role] = client
-        for route in ('/', '/Map', '/Inventory', '/api/map/locations'):
+        for route in ('/', '/Map', '/api/map/locations'):
             status, _, body = client.request(route); assert status == 200
             assert 'href="/Admin/Settings"' not in body and 'href="/Admin/MapTiles"' not in body
-        for route in ('/Admin/Settings', '/Admin/MapTiles'):
+        for route in ('/Admin/Settings', '/Admin/MapTiles', '/Inventory', '/Locations', '/Nodes'):
             status, headers, _ = client.request(route); assert status == 302 and '/AccessDenied' in headers['Location']
-        t = token(client, '/Inventory')
-        for handler in ('CreateUser', 'EditUser', 'ResetPassword', 'Directory', 'TestDirectory', 'ImportDirectory'):
+        t = token(client, '/')
+        for handler in ('CreateUser', 'EditUser', 'ResetPassword', 'AddWindowsGroup', 'RemoveWindowsGroup', 'TestDatabase', 'SaveDatabase'):
             status, headers, _ = client.request('/Admin/Settings?handler=' + handler, {'__RequestVerificationToken': t})
             assert status == 302 and '/AccessDenied' in headers['Location'], handler
-        if role == 'View':
-            assert 'handler=SaveLocation' not in client.request('/Inventory')[2]
-            for route in ('/Inventory', '/Locations'):
-                for handler in ('SaveLocation', 'Assign', 'Annotate'):
-                    status, headers, _ = client.request(route+'?handler='+handler, {'__RequestVerificationToken': t, 'name': 'forged'})
-                    assert status == 302 and '/AccessDenied' in headers['Location']
-        else: assert 'handler=SaveLocation' in client.request('/Inventory')[2]
-    print('PASS View/User routes and nav; all admin handlers denied; View canonical/legacy inventory mutations denied')
+        for route in ('/Inventory', '/Locations'):
+            for handler in ('SaveLocation', 'Assign', 'Annotate'):
+                status, headers, _ = client.request(route+'?handler='+handler, {'__RequestVerificationToken': t, 'name': 'forged'})
+                assert status == 302 and '/AccessDenied' in headers['Location']
+    print('PASS View/User dashboard/map; inventory, group configuration and SQL admin handlers denied')
     # Immediate cookie revocation after role/status edits and local reset.
     view = active_clients['View']; vid = credentials['View']['id']
     status, headers, _ = post(admin, 'EditUser', {'id': vid, 'displayName': names['View'], 'roleId': 2, 'active': 'true'})
@@ -122,54 +120,23 @@ def run(args):
     status, _, body = post(admin, 'EditUser', {'id': aid, 'displayName': 'Administrator', 'roleId': 1})
     assert status == 200 and 'cannot disable or demote' in body
     print('PASS database cookie revocation, local password reset/login, self-lockout protection')
-    # Real LDAP search/bind/paging against a dedicated loopback-only fixture; no remote directory modifications.
-    secret = args.ldap_password_file.read_text().strip()
-    config = {'config.Host': '127.0.0.1', 'config.Port': 13892, 'config.Security': 'Plaintext', 'config.BaseDn': 'dc=argus,dc=test', 'config.BindDn': 'cn=admin,dc=argus,dc=test', 'config.Filter': '(&(objectClass=inetOrgPerson)(departmentNumber=Argus))', 'config.UsernameAttribute': 'uid', 'config.DisplayNameAttribute': 'cn', 'config.EmailAttribute': 'mail', 'config.UpnAttribute': '', 'config.ObjectIdAttribute': 'entryUUID', 'config.DisabledAttribute': 'employeeType', 'config.DisabledValue': 'disabled'}
-    assert post(admin, 'Directory', config | {'bindPassword': secret})[0] == 302
-    status, headers, _ = post(admin, 'TestDirectory'); assert status == 302
-    body = readback(admin, headers); assert 'complete search succeeded: 206 accounts found' in body, 'Actual LDAP paged search must work'
-    status, headers, _ = post(admin, 'ImportDirectory'); assert status == 302
-    body = readback(admin, headers); assert '206 added' in body and secret not in body
-    status, _, body = admin.request('/Admin/Settings?Q=ldap-alice'); assert status == 200 and 'Disabled' in body and '>View<' in body and 'Directory' in body
-    assert login(Client(args.base_url), 'ldap-alice', 'directorypassword1234')[0] == 200, 'New imported user must be inactive'
-    did = uid(admin, 'LDAP Review 0')
-    status, headers, _ = post(admin, 'EditUser', {'id': did, 'displayName': 'LDAP Review 0', 'roleId': 2, 'active': 'true'})
-    assert status == 302; readback(admin, headers)
-    directory_client = Client(args.base_url)
-    status, _, _ = login(directory_client, 'ldap-alice', 'directorypassword1234'); assert status == 302
-    assert directory_client.request('/Inventory')[0] == 200 and 'handler=SaveLocation' in directory_client.request('/Inventory')[2]
-    assert login(Client(args.base_url), 'ldap-unknown', 'directorypassword1234')[0] == 200
-    assert login(Client(args.base_url), 'ldap-disabled', 'directorypassword1234')[0] == 200
-    status, _, body = post(admin, 'ResetPassword', {'id': did, 'password': 'unrelatedlocalpassword1234'})
-    assert status == 200 and 'Directory passwords' in body
-    status, headers, _ = post(admin, 'ImportDirectory'); assert status == 302
-    body = readback(admin, headers); assert '206 updated' in body
-    status, _, body = admin.request('/Admin/Settings?Q=ldap-alice'); assert '>User<' in body and 'Active' in body, 'Role/activation preserved during sync'
-    assert directory_client.request('/')[0] == 302, 'Sync revokes prior directory sessions'
-    print('PASS real LDAP 206-entry paged search/import, disabled View defaults, activation, actual DN bind, unknown/disabled denial, directory reset rejection and privilege preservation')
-    # A failed search must not disable active imported accounts.
-    broken = config | {'config.Port': 13999}
-    status, _, body = post(admin, 'Directory', broken)
-    assert status == 200 and 'new bind password' in body, 'Retained secret must not follow a new endpoint'
-    assert post(admin, 'Directory', config)[0] == 302
-    # Change filter, not destination: source and protected password stay; upstream failure remains non-destructive.
-    invalid_filter = config | {'config.Filter': '(invalid'}
-    assert post(admin, 'Directory', invalid_filter)[0] == 200
-    failed_bind = config | {'bindPassword': 'wrongbindpassword1234'}
-    assert post(admin, 'Directory', failed_bind)[0] == 302
-    status, headers, _ = post(admin, 'ImportDirectory'); assert status == 302
-    body = readback(admin, headers); assert 'Directory import failed.' in body and 'wrongbindpassword1234' not in body
-    status, _, body = admin.request('/Admin/Settings?Q=ldap-alice'); assert '>User<' in body and 'Active' in body
-    assert post(admin, 'Directory', config | {'bindPassword': secret})[0] == 302
-    print('PASS endpoint-change secret boundary, sanitized failed import and no mass deactivation')
+    # Group lookup is a native Windows boundary, not an LDAP/import fixture.
+    status, _, body = post(admin, 'AddWindowsGroup', {'groupName': 'S-1-5-11', 'roleId': 3})
+    assert status == 200 and 'could not be validated' in body
+    assert 'name="bindPassword"' not in body and 'ImportDirectory' not in body
+    assert admin.request('/Logout', {'__RequestVerificationToken': token(admin)})[1]['Location'] == '/SignedOut'
+    assert admin.request('/SignedOut')[0] == 200 and admin.request('/')[0] == 302
+    print('PASS invalid/broad group mapping denied; LDAP controls removed; logout lands on a non-challenging signed-out page')
     args.credentials_file.parent.mkdir(parents=True, exist_ok=True)
-    args.credentials_file.write_text(json.dumps(credentials)); os.chmod(args.credentials_file, 0o600)
-    print('Credential/LDAP HTTP acceptance passed; credential matrix saved to protected external file.')
+    with os.fdopen(os.open(args.credentials_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as handle:
+        os.chmod(args.credentials_file, 0o600)
+        json.dump(credentials, handle)
+    print('Local recovery/access HTTP acceptance passed. Native IIS/domain group resolution and silent Kerberos sign-in require separate Windows acceptance.')
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--base-url', default='http://127.0.0.1:5092')
     p.add_argument('--disposable', action='store_true', required=True)
     p.add_argument('--credentials-file', type=Path, required=True)
-    p.add_argument('--ldap-password-file', type=Path, required=True)
+
     run(p.parse_args())

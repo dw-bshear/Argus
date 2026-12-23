@@ -1,0 +1,72 @@
+@model Argus.Web.Pages.Admin.SettingsModel.MonitoringPanel
+@using Argus.Web.Services
+@{
+    var settings = Model.Settings;
+    var kind = Model.Kind;
+}
+<section class="panel-card monitoring-settings">
+    <h2>@(kind == "Map" ? "Maps" : "Dashboards")</h2>
+
+        @foreach (var view in settings.Monitoring.Views.Where(x=>x.Kind==kind).OrderBy(x=>x.Name))
+        {
+            <details class="monitoring-view-editor">
+                <summary>@view.Name</summary>
+                <form method="post" asp-page-handler="SaveMonitoring" data-location-form="@(kind == "Dashboard" ? "true" : null)" data-banner-form data-default-text="@settings.Monitoring.GlobalBanner.Text" data-default-enabled="@settings.Monitoring.GlobalBanner.Enabled.ToString().ToLowerInvariant()" data-default-background="@settings.Monitoring.GlobalBanner.Background" data-default-foreground="@settings.Monitoring.GlobalBanner.Foreground">
+                    <input type="hidden" name="revision" value="@settings.Monitoring.Revision" />
+                    <input type="hidden" name="viewId" value="@view.Id" />
+                    <input type="hidden" name="kind" value="@kind" />
+                    <label>Name <input name="viewName" value="@view.Name" maxlength="80" required /></label>
+                    <label class="view-checkbox"><input type="checkbox" name="everyone" value="true" checked="@view.Everyone" /> All signed-in users</label>
+                    <label>AD security groups <select name="groupSids" multiple size="4">
+                        @foreach (var group in settings.WindowsGroups) { <option value="@group.Sid" selected="@view.GroupSids.Contains(group.Sid)">@group.Name</option> }
+                        @foreach (var sid in view.GroupSids.Where(s=>!settings.WindowsGroups.Any(g=>g.Sid==s))) { <option value="@sid" selected>No sign-in mapping: @sid</option> }
+                    </select></label>
+                    <label class="view-checkbox"><input type="checkbox" name="allLocations" value="true" checked="@view.AllLocations" aria-controls="@(kind == "Dashboard" ? "locations-" + view.Id : null)" aria-expanded="@(kind == "Dashboard" ? (!view.AllLocations).ToString().ToLowerInvariant() : null)" /> All active locations, including future additions</label>
+                    @if (kind == "Dashboard")
+                    {
+                        <fieldset class="location-checklist" id="locations-@view.Id" data-location-picker hidden="@view.AllLocations">
+                            <legend>Locations</legend>
+                            <div class="location-checklist-items">
+                                @foreach (var location in settings.ViewLocations)
+                                {
+                                    <label class="view-checkbox"><input type="checkbox" name="locationIds" value="@location.Id" checked="@view.LocationIds.Contains(location.Id)" /> @location.Name @(!location.IsActive ? "(disabled)" : "")</label>
+                                }
+                                @if (settings.ViewLocations.Count == 0) { <p class="muted-note">No locations available.</p> }
+                            </div>
+                        </fieldset>
+                    }
+                    else
+                    {
+                        <label>Selected locations <select name="locationIds" multiple size="6">
+                            @foreach (var location in settings.ViewLocations) { <option value="@location.Id" selected="@view.LocationIds.Contains(location.Id)">@location.Name @(!location.IsActive ? "(disabled)" : "")</option> }
+                        </select></label>
+                    }
+                    <label>Banner <select name="bannerMode" data-banner-mode><option value="inherit" selected="@(view.Banner is null)">Use default banner</option><option value="override" selected="@(view.Banner is not null)">Custom banner</option></select></label>
+                    <partial name="_BannerFields" model="@(view.Banner ?? settings.Monitoring.GlobalBanner)" />
+                    <button class="button-link" type="submit">Save @kind.ToLowerInvariant()</button>
+                </form>
+                @if (view.Id is not ("default-dashboard" or "default-map"))
+                {
+                    <form method="post" asp-page-handler="DeleteMonitoring" class="view-delete-form">
+                        <input type="hidden" name="revision" value="@settings.Monitoring.Revision" /><input type="hidden" name="viewId" value="@view.Id" />
+                        <input type="hidden" name="kind" value="@kind" />
+                        <button type="submit" class="button-link">Delete @view.Name</button>
+                    </form>
+                }
+            </details>
+        }
+        <details class="monitoring-view-editor"><summary>Create @kind.ToLowerInvariant()</summary>
+            <form method="post" asp-page-handler="SaveMonitoring">
+                <input type="hidden" name="revision" value="@settings.Monitoring.Revision" /><input type="hidden" name="kind" value="@kind" /><input type="hidden" name="bannerMode" value="inherit" />
+                <label>Name <input name="viewName" maxlength="80" required /></label>
+
+                <button class="button-link" type="submit">Create @kind.ToLowerInvariant()</button>
+            </form>
+        </details>
+
+    <details class="setup-help">
+        <summary>Help</summary>
+        <p>Administrators can access every view. New views start private and empty. Choose locations and access groups after creating one. All signed-in users includes local accounts.</p>
+        <p>Manage AD groups in User Management.</p>
+    </details>
+</section>

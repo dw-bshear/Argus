@@ -9,8 +9,9 @@ public class LogoutModel(IAuthenticationSchemeProvider schemes) : PageModel
 {
     public async Task<IActionResult> OnPostAsync()
     {
+        Argus.Web.Services.ViewSelection.Reset(HttpContext);
         if (await schemes.GetSchemeAsync(CookieAuthenticationDefaults.AuthenticationScheme) is not null)
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return RedirectToPage("/Login");
+        return RedirectToPage("/SignedOut");
     }
 }

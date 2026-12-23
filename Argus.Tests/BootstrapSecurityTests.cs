@@ -7,11 +7,7 @@ namespace Argus.Tests;
 public class BootstrapSecurityTests
 {
     private static ArgusDbContext Db() => new(new DbContextOptionsBuilder<ArgusDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-    private static AccountService Service(ArgusDbContext db) => new(db, new PasswordHasher<ArgusUserEntity>(), new NoDirectory());
-    private sealed class NoDirectory : IDirectoryAuthenticator
-    {
-        public Task<bool> AuthenticateAsync(ArgusUserEntity user, string password, CancellationToken ct = default) => Task.FromResult(false);
-    }
+    private static AccountService Service(ArgusDbContext db) => new(db, new PasswordHasher<ArgusUserEntity>());
     [Theory]
     [InlineData(null)]
     [InlineData("")]

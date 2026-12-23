@@ -97,7 +97,7 @@ def run(args):
         assert raw(user,path,headers={'Range':'bytes=0-126'})[0]==206
         status,headers,_=raw(user,'/Admin/MapTiles'); assert status==302 and '/AccessDenied' in headers['Location']
         for handler in ('PmTiles','RasterZip'):
-            status,headers,_=user.request('/Admin/MapTiles?handler='+handler,{'__RequestVerificationToken':token(user,'/Inventory')}); assert status==302 and '/AccessDenied' in headers['Location']
+            status,headers,_=user.request('/Admin/MapTiles?handler='+handler,{'__RequestVerificationToken':token(user,'/')}); assert status==302 and '/AccessDenied' in headers['Location']
         assert source(admin)==active
     print('PASS View/User range reads; admin upload and fallback handlers denied; active version unchanged')
     # Capture only the disposable admin session for the optional actual browser probe.

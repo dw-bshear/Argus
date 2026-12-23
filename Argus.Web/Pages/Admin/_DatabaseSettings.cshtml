@@ -1,0 +1,47 @@
+@model Argus.Web.Pages.Admin.SettingsModel
+<section class="panel-card" id="settings-database">
+    <h2>SQL Server</h2>
+    <dl class="database-current">
+        <div><dt>Active server</dt><dd>@(string.IsNullOrEmpty(Model.DatabaseConnection.ActiveServer) ? "Not configured" : Model.DatabaseConnection.ActiveServer)</dd></div>
+        <div><dt>Active database</dt><dd>@(string.IsNullOrEmpty(Model.DatabaseConnection.ActiveDatabase) ? "Not configured" : Model.DatabaseConnection.ActiveDatabase)</dd></div>
+    </dl>
+    @if (Model.DatabaseConnection.PendingRestart)
+    {
+        <p class="database-pending" role="status">Saved connection pending restart.</p>
+    }
+    @if (Model.DatabaseConnection.Warning is not null) { <p class="text-danger" role="alert">@Model.DatabaseConnection.Warning</p> }
+    <form method="post" asp-page-handler="SaveDatabase" class="sql-configuration-form">
+        <div class="settings-fields">
+            <label>SQL server / instance <input name="database.Server" value="@Model.DatabaseConnection.Form.Server" maxlength="256" placeholder="sql.example.com" required /></label>
+            <label>Database <input name="database.Database" value="@Model.DatabaseConnection.Form.Database" maxlength="128" placeholder="Argus" required /></label>
+            <label class="settings-field-wide">Authentication <select name="database.Authentication" id="database-authentication">
+                <option value="Sql" selected="@(Model.DatabaseConnection.Form.Authentication == "Sql")">SQL Server authentication</option>
+                <option value="Windows" selected="@(Model.DatabaseConnection.Form.Authentication == "Windows")">Windows service identity (including gMSA)</option>
+            </select></label>
+            <label data-sql-credential>SQL username <input name="database.Username" value="@Model.DatabaseConnection.Form.Username" maxlength="128" autocomplete="off" /></label>
+            <label data-sql-credential>SQL password @(Model.DatabaseConnection.HasSavedPassword ? "(blank keeps saved password)" : "") <input name="databasePassword" type="password" maxlength="1024" autocomplete="new-password" /></label>
+            <label class="settings-checkbox settings-field-wide"><input name="database.TrustServerCertificate" type="checkbox" value="true" checked="@Model.DatabaseConnection.Form.TrustServerCertificate" /> Trust server certificate</label>
+        </div>
+        <p class="database-change-warning">Restart required after saving. Back up the database and keyring before changing connections.</p>
+        <div class="directory-actions">
+            <button type="submit" asp-page-handler="TestDatabase" class="button-link" disabled="@(Model.DatabaseConnection.ApprovedServers.Length == 0)">Test connection</button>
+            <button type="submit" class="button-link" disabled="@(!Model.DatabaseConnection.CanSave || Model.DatabaseConnection.ApprovedServers.Length == 0)">Save for restart</button>
+        </div>
+    </form>
+    @if (!Model.DatabaseConnection.CanSave)
+    {
+        <p class="muted-note" role="status">Saving is not enabled on this server.</p>
+    }
+    <details class="setup-help">
+        <summary>SQL help</summary>
+        <p>Test checks an existing database without changing it. Saving stages the connection for restart; it does not migrate data. Blank SQL passwords reuse saved credentials only for the same server, database and username.</p>
+        <p>Server administrators manage approved SQL targets and the protected connection file. Trust server certificate is for approved private/self-signed environments only.</p>
+        <div id="sql-windows-help" data-windows-sql-help>
+            <p>Windows authentication uses the account running Argus, such as <code>DOMAIN\ArgusSvc$</code>. Windows manages the password. Selecting this option does not change the IIS application-pool or Windows service account; the server administrator configures it and the DBA grants SQL access.</p>
+            @if (!OperatingSystem.IsWindows())
+            {
+                <p>Native gMSA hosting requires Windows Server.</p>
+            }
+        </div>
+    </details>
+</section>

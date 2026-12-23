@@ -9,13 +9,42 @@
     @if (Model.Notice is not null) { <p role="status">@Model.Notice</p> }
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" id="settings-tab-general" data-settings-tab="settings-general">General</button>
+        <button type="button" role="tab" id="settings-tab-dashboards" data-settings-tab="settings-dashboards">Dashboards</button>
+        <button type="button" role="tab" id="settings-tab-maps" data-settings-tab="settings-maps">Maps</button>
         <button type="button" role="tab" id="settings-tab-integration" data-settings-tab="settings-integration">Integration</button>
         <button type="button" role="tab" id="settings-tab-users" data-settings-tab="settings-users">User Management</button>
-        <button type="button" role="tab" id="settings-tab-general" data-settings-tab="settings-general">General</button>
     </div>
 </section>
 
 <div class="settings-grid admin-settings-grid" data-settings-initial-panel="@Model.ActiveSection" data-settings-force-panel="@(ViewContext.ModelState.IsValid ? "false" : "true")">
+    <div id="settings-general" data-settings-panel>
+        <section class="panel-card windows-authentication-status">
+            <h2>Windows authentication</h2>
+            <p>@(Model.WindowsAuthenticationAvailable ? "Available on this host" : "Unavailable on this host")</p>
+            <a href="#settings-users">Manage groups</a>
+            <details class="setup-help">
+                <summary>Windows authentication setup</summary>
+                <p>Windows sign-in requires a domain-connected IIS host. Keep <a asp-page="/LocalLogin">local recovery sign-in</a> available.</p>
+            </details>
+        </section>
+        <partial name="_Banners" model="Model" />
+        <partial name="_DatabaseSettings" model="Model" />
+        <section class="panel-card">
+            <h2>Appearance</h2>
+            <button class="button-link" type="button" data-theme-toggle>Toggle theme</button>
+        </section>
+    </div>
+    <div id="settings-dashboards" data-settings-panel>
+        <partial name="_MonitoringViews" model="@(new Argus.Web.Pages.Admin.SettingsModel.MonitoringPanel(Model, "Dashboard"))" />
+    </div>
+    <div id="settings-maps" data-settings-panel>
+        <partial name="_MonitoringViews" model="@(new Argus.Web.Pages.Admin.SettingsModel.MonitoringPanel(Model, "Map"))" />
+        <section class="panel-card accent">
+            <h2>Offline map data</h2>
+            <a class="button-link" asp-page="/Admin/MapTiles">Update offline map tiles</a>
+        </section>
+    </div>
     <section class="panel-card" id="settings-integration" data-settings-panel>
         <div class="integration-group">
         <h2>SolarWinds connection</h2>
@@ -34,38 +63,29 @@
         <h3>Administrator node links</h3>
         <form method="post" asp-page-handler="Console" class="tile-import-form">
             <label>SolarWinds web-console address <input name="consoleUrl" type="url" value="@Model.ConsoleUrl" maxlength="2048" placeholder="https://solarwinds.example.com" aria-describedby="console-url-help" /></label>
-            <p class="muted-note" id="console-url-help">HTTPS host and optional port only. Separate from the API endpoint. Links appear only for Argus administrators and open in a new tab; SolarWinds controls sign-in and permissions. Leave blank to disable.</p>
+
             <button type="submit" class="button-link">Save node links</button>
         </form>
         </div>
         <details class="setup-help">
             <summary>Connection help</summary>
-            <p>Credentials are managed on the server. Host configuration overrides the saved endpoint. Enable scheduled polling with <code>SolarWinds__Enabled=true</code>.</p>
+            <p>Credentials and scheduled polling are managed on the server.</p>
+            <p id="console-url-help">Node links use an HTTPS host and optional port, separate from the API endpoint. Leave blank to disable.</p>
         </details>
-        <h3>Recent sync runs</h3>
-        @foreach (var run in Model.Runs) { <p>@run.StartedUtc.ToString("u") — @run.Status · @run.ImportedNodeCount nodes · @run.Message</p> }
+        <details class="setup-help" id="sync-history">
+            <summary>Recent sync runs</summary>
+            @if (Model.Runs.Count == 0) { <p>No sync history.</p> }
+            else
+            {
+                <div class="user-table-scroll">
+                    <table class="user-table"><thead><tr><th scope="col">Started (UTC)</th><th scope="col">Status</th><th scope="col">Imported</th><th scope="col">Message</th></tr></thead><tbody>
+                    @foreach (var run in Model.Runs) { <tr><td>@run.StartedUtc.ToString("u")</td><td>@run.Status</td><td>@run.ImportedNodeCount</td><td>@run.Message</td></tr> }
+                    </tbody></table>
+                </div>
+            }
+        </details>
     </section>
     <partial name="_UserManagement" model="Model" />
-    <div id="settings-general" data-settings-panel>
-    <partial name="_DirectorySettings" model="Model" />
-    <section class="panel-card">
-        <h2>SQL Server</h2>
-        <details class="setup-help">
-            <summary>Database configuration</summary>
-            <p>Managed on the server with <code>ConnectionStrings:DefaultConnection</code>. Use a separate Argus database.</p>
-        </details>
-    </section>
-    <section class="panel-card">
-        <h2>Appearance</h2>
-
-        <button class="button-link" type="button" data-theme-toggle>Toggle theme</button>
-    </section>
-    <section class="panel-card accent">
-        <h2>Offline map data</h2>
-
-        <a class="button-link" asp-page="/Admin/MapTiles">Update offline map tiles</a>
-    </section>
-    </div>
 </div>
-@section Scripts { <script src="~/js/settings-access.js" asp-append-version="true"></script> }
+@section Scripts { <script src="~/js/settings-access.js" asp-append-version="true"></script><script src="~/js/monitoring-views.js" asp-append-version="true"></script> }
 @section Styles { <link rel="stylesheet" href="~/css/settings-access.css" asp-append-version="true" /> }

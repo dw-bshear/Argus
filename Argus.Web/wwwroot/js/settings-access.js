@@ -4,7 +4,7 @@
   function select(id) {
     // Old bookmarks now open the Directory section inside General.
     if (id === 'settings-directory') id = 'settings-general';
-    if (!panels.some(p => p.id === id)) id = 'settings-integration';
+    if (!panels.some(p => p.id === id)) id = 'settings-general';
     panels.forEach(p => { p.hidden = p.id !== id; p.setAttribute('role', 'tabpanel'); });
     tabs.forEach(t => { const active = t.dataset.settingsTab === id; t.setAttribute('aria-selected', active); t.setAttribute('aria-controls', t.dataset.settingsTab); t.tabIndex = active ? 0 : -1; });
   }
@@ -14,11 +14,27 @@
   });
   const target = location.hash.substring(1);
   const initial = document.querySelector('[data-settings-initial-panel]');
-  const initialPanel = initial?.dataset.settingsInitialPanel || 'settings-integration';
+  const initialPanel = initial?.dataset.settingsInitialPanel || 'settings-general';
   const query = new URLSearchParams(location.search);
   const hasUserFilters = ['Q', 'UserRole', 'UserSource', 'UserStatus'].some(key => query.has(key));
   select(initial?.dataset.settingsForcePanel === 'true' ? initialPanel : target || (hasUserFilters ? 'settings-users' : initialPanel));
   window.addEventListener('hashchange', () => select(location.hash.substring(1)));
+
+  const databaseAuthentication = document.getElementById('database-authentication');
+  function updateDatabaseAuthentication() {
+    const integrated = databaseAuthentication?.value === 'Windows';
+    document.querySelectorAll('[data-sql-credential]').forEach(label => {
+      label.hidden = integrated;
+      label.querySelectorAll('input').forEach(input => { input.disabled = integrated; });
+    });
+    document.querySelectorAll('[data-windows-sql-help]').forEach(help => { help.hidden = !integrated; });
+  }
+  databaseAuthentication?.addEventListener('change', updateDatabaseAuthentication);
+  updateDatabaseAuthentication();
+  document.getElementById('directory-configuration')?.addEventListener('invalid', event => {
+    const details = event.target.closest('details');
+    if (details) details.open = true;
+  }, true);
 
   const createButton = document.getElementById('create-local-user-toggle');
   const createForm = document.getElementById('create-local-user');

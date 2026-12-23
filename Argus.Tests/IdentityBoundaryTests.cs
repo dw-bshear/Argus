@@ -32,7 +32,7 @@ public class IdentityBoundaryTests
         var source = File.ReadAllText(Path.Combine(root, "Program.cs"));
         Assert.Contains("AddCookie", source); Assert.Contains("FallbackPolicy", source); Assert.Contains("ResolveAsync", source);
         Assert.DoesNotContain("X-Remote-User", source);
-        Assert.Contains("LoginAsync", File.ReadAllText(Path.Combine(root, "Pages/Login.cshtml.cs")));
+        Assert.Contains("LoginAsync", File.ReadAllText(Path.Combine(root, "Pages/LocalLogin.cshtml.cs")));
         Assert.DoesNotContain("DemoLoginEnabled", File.ReadAllText(Path.Combine(root, "Pages/Login.cshtml.cs")));
     }
 }

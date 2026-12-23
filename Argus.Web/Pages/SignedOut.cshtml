@@ -1,0 +1,11 @@
+@page
+@model Argus.Web.Pages.SignedOutModel
+@{
+    Layout = "_LoginLayout";
+    ViewData["Title"] = "Signed out";
+}
+<section class="panel-card credential-login">
+    <h1>Signed out</h1>
+    <a class="button-link" asp-page="/Login">Return to Argus</a>
+    <p class="muted-note"><a asp-page="/LocalLogin">Local recovery sign in</a></p>
+</section>

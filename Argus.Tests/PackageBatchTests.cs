@@ -25,7 +25,7 @@ public class PackageBatchTests
                 $env:DOTNET_ENVIRONMENT='Development'
                 $env:ASPNETCORE_ENVIRONMENT='Development'
                 $env:Demo__SeedData='true'
-                $dotnetHost = (Get-Command dotnet -CommandType Application).Source
+                $dotnetHost = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
                 function dotnet {
                     param($assembly,$action)
                     if ($env:DOTNET_ENVIRONMENT -ne 'Production' -or $env:ASPNETCORE_ENVIRONMENT -ne 'Production' -or $env:Demo__SeedData -ne 'false') { throw 'Unsafe inherited environment' }
