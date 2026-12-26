@@ -14,14 +14,14 @@ jobs:
   publication-hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      TMPDIR: ${{ runner.temp }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Public documentation and disposable-probe contracts
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: python3 tools/test-publication-hygiene.py
       - name: Install checksum-pinned Gitleaks
         shell: bash

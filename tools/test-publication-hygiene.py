@@ -73,6 +73,20 @@ class PublicationHygieneTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, name)
             self.assertIn('--admin-password-file', result.stdout, name)
 
+    def test_runner_context_is_not_evaluated_in_job_level_environment(self):
+        for path in (ROOT / '.github/workflows').glob('*.yml'):
+            lines = path.read_text().splitlines()
+            for index, line in enumerate(lines):
+                if line != '    env:':
+                    continue
+                block = []
+                for child in lines[index + 1:]:
+                    if child.strip() and not child.startswith('      '):
+                        break
+                    block.append(child)
+                self.assertNotRegex('\n'.join(block), r'\$\{\{\s*runner\.',
+                                    'Runner context is available in step env, not job env: ' + path.name)
+
     def test_public_workflows_pin_actions_and_scan_full_history_read_only(self):
         for name in ['dotnet.yml', 'security.yml']:
             path = ROOT / '.github/workflows' / name
