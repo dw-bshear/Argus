@@ -11,6 +11,31 @@
 *.sln.docstates
 *.env
 
+# Host-only configuration, runtime secrets and disposable acceptance outputs.
+# Ignore rules are not a replacement for review or secret scanning.
+.env.*
+!.env.example
+!.env.sample
+appsettings.Local.json
+appsettings.*.Local.json
+runtime-secrets/
+private-backups/
+DataProtection-Keys/
+*credentials*.json
+*cookie*.json
+*.key
+*.pem
+*.p12
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+*.bundle
+*.pmtiles
+*.mbtiles
+
 # Argus offline map tile packages are imported after install and should not be committed.
 Argus.Web/wwwroot/map-tiles/*
 !Argus.Web/wwwroot/map-tiles/README.txt

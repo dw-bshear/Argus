@@ -33,7 +33,7 @@ This repository contains a tested ASP.NET Core/Razor Pages preview implementatio
 - Separate `/LocalLogin` recovery form with hashed local accounts and database-revalidated cookies; retired LDAP accounts/history remain visible but cannot sign in
 - Reproducible Windows/IIS package with generated SQL schema, installation helper, checklist and checksums
 
-Only Development can use an in-memory/demo fallback. Production requires SQL Server and never offers demo sign-in or demo inventory. Configure `ConnectionStrings:DefaultConnection` or an ACL-protected `ConnectionStrings:DefaultConnectionFile`. Initialize an empty schema with `--initialize-database` using a separate setup identity before starting runtime. Existing databases require the privileged versioned [credential upgrade 002](docs/sql/002-credential-access.sql) and [runtime grants](docs/sql/002-runtime-grants.sql), not runtime schema patching. Production also requires a persistent `Authentication:KeyRingPath` outside app/source paths. First-time installation prompts in the setup terminal for an initial password and confirmation for username `admin`, with neither entry echoed; there is no installation/Production default password. For unattended setup, explicitly supply `Authentication:InitialAdminPasswordFile` (preferred for automation) or trusted `Authentication:InitialAdminPassword` configuration instead. Existing `admin` accounts are preserved without prompting and need no initial-password setting on restart. Only Development web startup defaults to the preview `admin` / `password1234` credential; explicit database setup never uses that default.
+Only Development can use an in-memory/demo fallback. Production requires SQL Server and never offers demo sign-in or demo inventory. Configure `ConnectionStrings:DefaultConnection` or an ACL-protected `ConnectionStrings:DefaultConnectionFile`. Initialize an empty schema with `--initialize-database` using a separate setup identity before starting runtime. Existing databases require the privileged versioned [credential upgrade 002](docs/sql/002-credential-access.sql) and [runtime grants](docs/sql/002-runtime-grants.sql), not runtime schema patching. Production also requires a persistent `Authentication:KeyRingPath` outside app/source paths. First-time installation prompts in the setup terminal for an initial password and confirmation for username `admin`, with neither entry echoed. Initial administrator provisioning is explicit in **every environment**, including Development; no shared default password is supplied. For fresh normal web startup or unattended setup, explicitly supply `Authentication:InitialAdminPasswordFile` (preferred for automation) or trusted `Authentication:InitialAdminPassword` configuration instead. Existing `admin` accounts are preserved without prompting and need no initial-password setting on restart. Changing this startup behavior does not rotate credentials already stored in an existing database; review any installation originally provisioned with a shared preview password.
 
 ## Intended deployment target
 
@@ -62,10 +62,15 @@ For each Argus location:
 
 ## Development
 
+Create a protected file outside the checkout containing a unique initial administrator password (12–1024 characters). On Unix restrict its permissions to the owner (`0600`); on Windows apply equivalent explicit ACLs. Never commit that file or put its contents in commands, tickets or logs. A fresh in-memory Development database is recreated for each process, so it also requires explicit provisioning:
+
 ```bash
 dotnet test
+export Authentication__InitialAdminPasswordFile="$HOME/.config/Argus/initial-admin-password"
 dotnet run --project Argus.Web/Argus.Web.csproj --urls http://127.0.0.1:5088 --environment Development
 ```
+
+The path above is a configuration example, not a file created by Argus. Keep the configured file readable while its setting is active; remove stale provisioning configuration when retiring the file. Ordinary web startup does not prompt or invent credentials. Disposable HTTP probes require their own explicit `--admin-password-file`; they do not assume an installation password.
 
 To run against SQL Server, provide a connection string through configuration or environment variables. Run fresh initialization in an interactive terminal and enter/confirm the initial `admin` password when prompted (12–1024 characters). Use a separate privileged setup identity for initialization and a persistent external keyring. Example configuration shape:
 
@@ -77,6 +82,8 @@ dotnet run --project .\Argus.Web\Argus.Web.csproj -- --initialize-database
 
 ## Documentation
 
+- [Security reporting and sensitive-data handling](SECURITY.md)
+- [Source publication and release gates](docs/publication-readiness.md)
 - [Dashboard/Map visibility, default selection, banners and upgrade behavior](docs/monitoring-views.md)
 - [SQL connection settings and restart/recovery workflow](docs/database-connection-settings.md)
 - [Windows authentication and security-group setup](docs/windows-authentication.md)
@@ -85,6 +92,12 @@ dotnet run --project .\Argus.Web\Argus.Web.csproj -- --initialize-database
 - [Windows Server/IIS deployment notes](docs/windows-server-iis.md)
 - [Offline map tile import](docs/offline-map-tiles.md)
 - [SolarWinds integration](docs/solarwinds-integration.md)
+
+## License and artwork
+
+Argus-authored code is available under the [Apache License 2.0](LICENSE), as authorized by the repository owner. Vendored libraries, font glyphs, sprites and separately supplied geographic datasets retain their own terms; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+The owner states that the supplied peacock artwork was created using generative AI tools and has approved its public redistribution, including derived application icons. The assets remain included as provided. This statement records provenance and owner approval; it does not determine copyrightability, registration, third-party rights or AI-provider terms, and is not a trademark grant.
 
 ## Verification boundaries
 

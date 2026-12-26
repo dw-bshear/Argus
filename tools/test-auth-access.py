@@ -4,12 +4,19 @@ Credentials stay in protected files outside the repository; never print password
 """
 import argparse
 import importlib.util
-import json
-import os
+
 from pathlib import Path
 import secrets
 import time
 import urllib.parse
+credentials_spec = importlib.util.spec_from_file_location('probe_credentials', Path(__file__).with_name('probe_credentials.py'))
+assert credentials_spec is not None and credentials_spec.loader is not None
+credentials_helper = importlib.util.module_from_spec(credentials_spec)
+credentials_spec.loader.exec_module(credentials_helper)
+external_output_path = credentials_helper.external_output_path
+read_admin_password = credentials_helper.read_admin_password
+require_disposable_host = credentials_helper.require_disposable_host
+write_private_json = credentials_helper.write_private_json
 
 spec = importlib.util.spec_from_file_location('inventory_probe', Path(__file__).with_name('test-network-inventory.py'))
 assert spec is not None and spec.loader is not None
@@ -47,8 +54,9 @@ def readback(client, headers):
     return html
 
 def run(args):
-    assert args.disposable and args.base_url == 'http://127.0.0.1:5092', 'Probe permits only explicitly disposable local staging :5092'
-    assert not args.credentials_file.resolve().is_relative_to(Path(__file__).resolve().parents[1]), 'Keep fixture credentials outside the repository'
+    require_disposable_host(args.base_url, 'http://127.0.0.1:5092', args.disposable)
+    args.credentials_file = external_output_path(args.credentials_file)
+    initial = read_admin_password(args.admin_password_file)
     anonymous = Client(args.base_url)
     for route in ('/', '/Map', '/Inventory', '/Admin/Settings', '/Admin/MapTiles', '/api/map/locations', '/Account/Password'):
         status, headers, _ = anonymous.request(route)
@@ -59,14 +67,12 @@ def run(args):
     for asset in Markup(html).assets:
         status, headers, content = anonymous.request(asset)
         assert status == 200 and len(content) > 100 and 'text/html' not in headers.get('Content-Type', ''), asset
-    assert anonymous.request('/LocalLogin', {'Username': 'admin', 'Password': 'password1234'})[0] == 400
+    assert anonymous.request('/LocalLogin', {'Username': 'admin', 'Password': initial})[0] == 400
     for fields in ({'Username': 'admin', 'Password': 'wrong'}, {'Role': 'Administrator'}):
         status, _, body = anonymous.request('/LocalLogin', fields | {'__RequestVerificationToken': token(anonymous, '/LocalLogin')})
         assert status == 200 and 'Sign in failed.' in body
     print('PASS anonymous routes redirect; standalone Login and assets; antiforgery 400; wrong credentials and forged role denied')
     admin = Client(args.base_url)
-    initial = 'password1234'
-    if args.credentials_file.exists(): initial = json.loads(args.credentials_file.read_text())['Administrator']['password']
     status, headers, _ = login(admin, 'admin', initial, 'https://untrusted.invalid/')
     assert status == 302 and headers['Location'] == '/', 'Bootstrap admin/open redirect'
     assert '<nav' not in admin.request('/LocalLogin')[2], 'Local recovery login must remain standalone'
@@ -127,10 +133,7 @@ def run(args):
     assert admin.request('/Logout', {'__RequestVerificationToken': token(admin)})[1]['Location'] == '/SignedOut'
     assert admin.request('/SignedOut')[0] == 200 and admin.request('/')[0] == 302
     print('PASS invalid/broad group mapping denied; LDAP controls removed; logout lands on a non-challenging signed-out page')
-    args.credentials_file.parent.mkdir(parents=True, exist_ok=True)
-    with os.fdopen(os.open(args.credentials_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as handle:
-        os.chmod(args.credentials_file, 0o600)
-        json.dump(credentials, handle)
+    write_private_json(args.credentials_file, credentials)
     print('Local recovery/access HTTP acceptance passed. Native IIS/domain group resolution and silent Kerberos sign-in require separate Windows acceptance.')
 
 if __name__ == '__main__':
@@ -138,5 +141,6 @@ if __name__ == '__main__':
     p.add_argument('--base-url', default='http://127.0.0.1:5092')
     p.add_argument('--disposable', action='store_true', required=True)
     p.add_argument('--credentials-file', type=Path, required=True)
+    p.add_argument('--admin-password-file', type=Path, required=True, help='Protected initial administrator password outside the repository; no default')
 
     run(p.parse_args())

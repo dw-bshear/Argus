@@ -23,6 +23,20 @@ def product_version():
 def run(*args, env=None):
     subprocess.run(args, cwd=ROOT, env=env, check=True)
 
+def copy_distribution_notices(stage: Path, source_root: Path = ROOT):
+    notices = ['README.md', 'SECURITY.md', 'THIRD-PARTY-NOTICES.md']
+    for name in notices:
+        if not (source_root / name).is_file():
+            raise FileNotFoundError(f'Required distribution notice missing: {name}')
+    if (source_root / 'LICENSE').is_file():
+        notices.append('LICENSE')
+    for name in notices:
+        if name == 'THIRD-PARTY-NOTICES.md':
+            index = (source_root / name).read_bytes()
+            (stage / name).write_bytes(index.replace(b'](Argus.Web/wwwroot/', b'](app/wwwroot/'))
+        else:
+            shutil.copy2(source_root / name, stage / name)
+
 def build(output: Path, version: str):
     if version != product_version():
         raise ValueError('Package version must match the MAJOR.MINOR.PATCH version in Argus.Web.csproj.')
@@ -41,7 +55,7 @@ def build(output: Path, version: str):
         (stage / 'tools').mkdir()
         shutil.copy2(ROOT / 'tools/Import-ArgusMapTiles.ps1', stage / 'tools')
         shutil.copy2(ROOT / 'tools/Initialize-ArgusDatabase.ps1', stage / 'tools')
-        shutil.copy2(ROOT / 'README.md', stage / 'README.md')
+        copy_distribution_notices(stage)
         env = os.environ.copy()
         # Schema generation does not connect to SQL; use a non-secret model-only string.
         for key in list(env):

@@ -1,6 +1,6 @@
 # Argus peacock branding
 
-Source: user-supplied `BlackBox/hermes/images/Argus/argus-peacock-branding`.
+Argus application branding assets. The repository owner states that the supplied peacock artwork was created using generative AI tools and has approved public redistribution of the artwork and its derived application icons. The assets remain included as provided. This provenance record does not determine copyrightability, registration status, third-party rights or AI-provider terms, and is not a trademark grant. Private source-storage locations are intentionally omitted.
 
 - `argus-peacock-128.png`: compact navigation mark, displayed at 44 CSS pixels.
 - `argus-peacock-primary-dark.png`: supplied primary peacock and ARGUS wordmark, preserved without recoloring or distortion; used on the sign-in page against a navy panel.

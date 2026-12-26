@@ -7,13 +7,21 @@ import argparse
 import hashlib
 import importlib.util
 import json
-import os
+
 from pathlib import Path
 import struct
 import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+credentials_spec = importlib.util.spec_from_file_location('probe_credentials', Path(__file__).with_name('probe_credentials.py'))
+assert credentials_spec is not None and credentials_spec.loader is not None
+credentials_helper = importlib.util.module_from_spec(credentials_spec)
+credentials_spec.loader.exec_module(credentials_helper)
+external_output_path = credentials_helper.external_output_path
+read_admin_password = credentials_helper.read_admin_password
+require_disposable_host = credentials_helper.require_disposable_host
+write_private_json = credentials_helper.write_private_json
 
 spec = importlib.util.spec_from_file_location('inventory', Path(__file__).with_name('test-network-inventory.py'))
 assert spec is not None and spec.loader is not None
@@ -61,11 +69,14 @@ def source(client):
     status,_,data=raw(client,'/api/map/source'); assert status==200; return json.loads(data)
 
 def run(args):
-    assert args.disposable and args.base_url=='http://127.0.0.1:5094', 'Only disposable loopback staging :5094 is permitted'
+    require_disposable_host(args.base_url, 'http://127.0.0.1:5094', args.disposable)
+    if args.browser_cookie_file:
+        args.browser_cookie_file = external_output_path(args.browser_cookie_file)
+    admin_password = read_admin_password(args.admin_password_file)
     anonymous=Client(args.base_url)
     for path in ('/Admin/MapTiles','/api/map/source','/map-data/'+'0'*64+'.pmtiles'):
         status,headers,_=raw(anonymous,path); assert status==302 and '/Login' in headers['Location']
-    admin=Client(args.base_url); admin.login('admin','password1234')
+    admin=Client(args.base_url); admin.login('admin',admin_password)
     assert source(admin) is None, 'Probe requires clean disposable map storage'
     payload=fixture(); digest=hashlib.sha256(payload).hexdigest()
     assert upload(admin,payload,csrf=False)[0]==400
@@ -103,8 +114,7 @@ def run(args):
     # Capture only the disposable admin session for the optional actual browser probe.
     if args.browser_cookie_file:
         cookie=next(c for handler in admin.opener.handlers if isinstance(handler,urllib.request.HTTPCookieProcessor) for c in handler.cookiejar if c.name=='Argus.Session.v2')
-        args.browser_cookie_file.parent.mkdir(parents=True,exist_ok=True)
-        with os.fdopen(os.open(args.browser_cookie_file,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600),'w') as f: json.dump({'name':cookie.name,'value':cookie.value},f)
+        write_private_json(args.browser_cookie_file, {'name':cookie.name,'value':cookie.value})
         args.browser_cookie_file.with_suffix('.pmtiles').write_bytes(payload)
     if not args.leave_active:
         assert admin.request('/Admin/MapTiles?handler=RasterZip',{'__RequestVerificationToken':token(admin)})[0]==302
@@ -116,4 +126,5 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base-url',default='http://127.0.0.1:5094'); parser.add_argument('--disposable',action='store_true')
     parser.add_argument('--browser-cookie-file',type=Path); parser.add_argument('--leave-active',action='store_true')
+    parser.add_argument('--admin-password-file',type=Path,required=True,help='Protected administrator password outside the repository; no default')
     run(parser.parse_args())

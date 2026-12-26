@@ -4,6 +4,9 @@ Argus uses MAJOR.MINOR.PATCH. See the versioning policy in README.md.
 
 ## Unreleased
 
+- Apply the owner-selected Apache-2.0 project-code license, retain third-party terms, and record owner-approved redistribution/provenance of the AI-generated branding without asserting copyrightability or trademark rights.
+- Remove the shared Development administrator bootstrap password. Fresh web startup in every environment requires explicit initial-password provisioning; interactive database setup and preservation of existing accounts remain unchanged. Review already-provisioned preview accounts separately.
+- Generalize installation-specific lab/provenance documentation, require protected explicit administrator input for disposable HTTP probes, and document source-publication/security-reporting gates without claiming target deployment acceptance or redistribution rights.
 - Open permitted dashboards immediately on dropdown selection, remove the redundant Dashboard hero/count boxes and Open map shortcut, and show navigation only for accessible view types.
 - Show one concise description for each access level in User Management; View and User currently share permitted-view portal access, while Administrator retains management access.
 - Remove Login defaults editors from Dashboard/Map Settings without deleting existing persisted rules. Preserve independent per-map AD-group visibility and direct-route/location-feed authorization.

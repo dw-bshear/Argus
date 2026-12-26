@@ -112,6 +112,6 @@ public class InitialAdminSetupTests
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../"));
         var host = File.ReadAllText(Path.Combine(root, "Argus.Web/Program.cs"));
         Assert.Contains("initializeDatabase ? InitialAdminPasswordPrompt.Read()", host);
-        Assert.Contains("!initializeDatabase && app.Environment.IsDevelopment()", host);
+        Assert.DoesNotContain("!initializeDatabase && app.Environment.IsDevelopment()", host);
     }
 }

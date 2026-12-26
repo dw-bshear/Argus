@@ -26,7 +26,7 @@ public sealed class AccountService(ArgusDbContext db, IPasswordHasher<ArgusUserE
             if (await db.Users.AnyAsync(x => x.NormalizedUsername == "ADMIN" || x.UserKey.ToUpper() == "ADMIN")) return;
             initialPassword ??= initialPasswordProvider?.Invoke();
             if (string.IsNullOrWhiteSpace(initialPassword))
-                throw new InvalidOperationException("Provision Authentication:InitialAdminPasswordFile or Authentication:InitialAdminPassword before creating the initial administrator outside Development.");
+                throw new InvalidOperationException("Provision Authentication:InitialAdminPasswordFile or Authentication:InitialAdminPassword before creating the initial administrator.");
             ValidatePassword(initialPassword);
             var user = new ArgusUserEntity { UserKey = "admin", NormalizedUsername = "ADMIN", DisplayName = "Administrator", RoleId = 3 };
             user.PasswordHash = hasher.HashPassword(user, initialPassword); db.Users.Add(user); await db.SaveChangesAsync();

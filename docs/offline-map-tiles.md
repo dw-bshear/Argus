@@ -29,7 +29,7 @@ pmtiles extract https://build.protomaps.com/20261009.pmtiles Regional_map_Z7.pmt
 pmtiles show Regional_map_Z7.pmtiles --metadata
 ```
 
-`--bbox` uses west,south,east,north degrees. Omitting it extracts world coverage; `--maxzoom=7` alone is not a size guarantee. Select the actual WAN footprint and check the resulting file size before upload. The isolated acceptance fixture above is a real 787999-byte Protomaps extract, schema 4.15.2, not synthesized tile data. It is stored outside Git. This narrow fixture is not a world map or coverage proof for other regions.
+`--bbox` uses west,south,east,north degrees; the coordinates above are a public example, not a customer footprint. Omitting it extracts world coverage; `--maxzoom=7` alone is not a size guarantee. Select the approved WAN footprint and check the resulting file size, metadata and license before upload. Use a real bounded extract stored outside Git for vector acceptance, not synthesized tile data. A narrow fixture is not a world map or coverage proof for other regions.
 
 The browser blocks a selected file exceeding the configured limit before POST (including a 1.5 GiB file against the default 512 MiB cap). Server declared-length, actual-stream and multipart enforcement remain authoritative. For IIS, set `system.webServer/security/requestFiltering/requestLimits` `maxAllowedContentLength` to the intended request bytes including overhead; the IIS setting is a 32-bit byte limit, so requests above roughly 4 GiB require another hosting/transfer path rather than merely raising the Argus 8 GiB hard cap. Align reverse-proxy limits, upload timeout, free space and ASP.NET buffering with the chosen cap.
 
@@ -37,16 +37,16 @@ Primary references: [official MapLibre integration](https://docs.protomaps.com/p
 
 ### Verification on an isolated staging host
 
-Publish the app to an external directory and start a **disposable Development** host on `http://127.0.0.1:5094`, without a SQL connection string. Use separate external keyring/map/temp directories and set `MapData__MaximumUploadBytes=4096` for the over-limit probe. Never run this mutating probe against the live lab or a real persistent datastore. The probe uses the existing Development bootstrap account and creates disposable View/User fixtures.
+Publish the app to an external directory and start a **disposable Development** host on `http://127.0.0.1:5094`, without a SQL connection string. Use separate external keyring/map/temp directories and set `MapData__MaximumUploadBytes=4096` for the over-limit probe. Explicitly provision a unique administrator password through `Authentication__InitialAdminPasswordFile`, referring to an owner-only file outside the repository, and pass the same file to the probe. There is no Development default credential. Never run this mutating probe against an operational installation or a real persistent datastore. It creates disposable View/User fixtures.
 
 ```sh
-python3 tools/test-pmtiles.py --disposable
+python3 tools/test-pmtiles.py --disposable --admin-password-file /external/probe/initial-admin-password
 ```
 
 For official-client acceptance, keep the test archive active and capture the disposable session to a protected external file:
 
 ```sh
-python3 tools/test-pmtiles.py --disposable --leave-active --browser-cookie-file /external/probe/browser-cookie.json
+python3 tools/test-pmtiles.py --disposable --admin-password-file /external/probe/initial-admin-password --leave-active --browser-cookie-file /external/probe/browser-cookie.json
 node tools/test-pmtiles-client.mjs /external/probe/browser-cookie.json
 ```
 
@@ -55,7 +55,7 @@ The Python probe generates a genuinely valid bounded v3 archive with one 256×25
 For vector acceptance, start a separate disposable host at `http://127.0.0.1:5096` with the normal upload cap and a real bounded Protomaps extract. Use separate map/keyring/temp storage and no SQL connection string:
 
 ```sh
-python3 tools/test-vector-pmtiles.py --disposable --fixture /external/probe/Regional_map_Z7.pmtiles --cookie-file /external/probe/browser-cookie.json
+python3 tools/test-vector-pmtiles.py --disposable --admin-password-file /external/probe/initial-admin-password --fixture /external/probe/Regional_map_Z7.pmtiles --cookie-file /external/probe/browser-cookie.json
 node tools/test-vector-browser.mjs /path/to/chromium /external/probe/browser-cookie.json /external/probe/vector-browser.png
 node tools/test-vector-style.mjs
 node tools/test-map-upload.mjs
@@ -87,7 +87,7 @@ The MVP map contract is:
 
 That gives users a world/regional view at startup and lets them zoom to city/metro-level detail without requiring street-level storage.
 
-Coverage is an asset acceptance gate, not a JavaScript setting. The local lab audit found complete XYZ grids at z3–z6 (64, 256, 1024, 4096 PNGs), but only 494 of 16384 possible z7 tiles and 1836 of 65536 possible z8 tiles. The separately available z3–z6 package contains 5440 files. The application's local set totals 7770 PNGs; **it is not a complete world z3–z8 tile package**. Validate imagery quality, license/attribution and each required region before accepting higher-zoom coverage. Do not synthesize/upscale lower-zoom tiles and describe them as detailed map data. The app shows a coverage warning when a tile is absent.
+Coverage is an asset acceptance gate, not a JavaScript setting. Folder presence or aggregate file counts do not establish complete world or regional coverage at any zoom. Audit the actual approved package against each required location and zoom; do not infer higher-zoom coverage from a complete lower-zoom grid. Validate imagery quality and license/attribution before acceptance. Do not synthesize/upscale lower-zoom tiles and describe them as detailed map data. The app shows a coverage warning when a tile is absent.
 
 The current browser requests `.png` URLs. Use PNG raster XYZ packages for the deployed basemap. Importers may accept other raster extensions, but importing JPEG/WebP alone does not make those assets render at the fixed PNG URL. A zoom-folder/count check proves neither geographic completeness nor license suitability.
 
@@ -156,4 +156,4 @@ The `/Map` page still loads Leaflet and Argus location markers even when tiles h
 
 ## Storage planning
 
-A full world raster tile set for zoom levels 3 through 8 contains about 87,360 tiles. Depending on image format and style, practical storage can range from roughly 1 GB to 18 GB. This should remain manageable on the current development host, but production sizing should be verified against the actual tile package before deployment.
+A full world raster tile set for zoom levels 3 through 8 contains about 87,360 tiles. Depending on image format and style, practical storage can range from roughly 1 GB to 18 GB. Verify actual package size, staging/free-space requirements and retention before deployment rather than assuming another installation's storage profile applies.

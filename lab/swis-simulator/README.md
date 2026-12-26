@@ -12,11 +12,11 @@ This separate Python standard-library service supplies **synthetic** inventory t
 - Status codes: 1 Up, 2 Down, 3 Warning, 9 Unmanaged, 0 Unknown.
 - The site catalogue supplies approximate city-center coordinates for optional **Argus-owned** sample locations. The API does not create groups, assignments, users, or annotations in Argus.
 
-The connected Sherlock lab has 20 `SIM — <city>` locations, 200 assigned devices, and 40 intentionally unassigned devices. These are explicit one-time lab seeds, not automatic production data or part of the simulator query response. New imports retain Argus-owned assignments and friendly names.
+Create any optional `SIM — <city>` locations and assignments explicitly in a disposable evaluation database. These are not automatic production data or part of the simulator query response. New imports retain Argus-owned assignments and friendly names; an operator chooses which devices remain intentionally unassigned.
 
 ## Access and credentials
 
-The running lab control panel is a separate, tailnet-only HTTPS service. Its exact URL and generated operator login are kept in the protected runtime access file, not this repository. The existing Argus administrator login is unchanged.
+Deploy the control panel as a separate private HTTPS service. Keep its deployment-specific URL and generated operator login in protected runtime storage outside this repository. Simulator access is separate from Argus administrator access.
 
 Two distinct credentials are required; no default passwords are shipped:
 
@@ -39,7 +39,7 @@ Keep credential/state files outside the repository and web root in an owner-only
 | API unavailable | Query requests return HTTP 503; operator controls remain accessible |
 | Authentication failure | Query requests return HTTP 401, even with correct API credentials; controls remain accessible |
 
-Choose a scenario/site and select **Apply scenario**. The panel confirms the save; it does not directly call Argus. The connected lab polls every 60 seconds. Alternatively, select **Settings → Integration → Sync now** in Argus, then refresh its dashboard/map. HTTP failures should record failed syncs while preserving cached inventory. Switch back to **Mixed health** when finished. Scenario choice survives service restart.
+Choose a scenario/site and select **Apply scenario**. The panel confirms the save; it does not directly call Argus. Allow Argus's configured polling interval to elapse. Alternatively, select **Settings → Integration → Sync now** in Argus, then refresh its dashboard/map. HTTP failures should record failed syncs while preserving cached inventory. Switch back to **Mixed health** when finished. Scenario choice survives service restart.
 
 ## Run separately
 

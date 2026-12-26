@@ -17,6 +17,7 @@ public class BootstrapSecurityTests
         using var db = Db(); await ArgusDbSeeder.SeedAsync(db);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Service(db).BootstrapAsync(password!));
         Assert.Contains("Authentication:InitialAdminPassword", error.Message);
+        Assert.DoesNotContain("outside Development", error.Message);
         Assert.Empty(await db.Users.ToListAsync());
     }
     [Fact]
@@ -40,14 +41,26 @@ public class BootstrapSecurityTests
         Assert.Null(await service.LoginAsync("admin", "password1234"));
     }
     [Fact]
-    public async Task Development_preview_password_remains_usable_and_host_limits_default_to_development()
+    public void Host_has_no_shared_initial_password_in_any_environment()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../"));
         var host = File.ReadAllText(Path.Combine(root, "Argus.Web/Program.cs"));
-        Assert.Contains("app.Environment.IsDevelopment() ? \"password1234\" : null", host);
-        Assert.DoesNotContain("?? \"password1234\"", host);
+        Assert.DoesNotContain("password1234", host);
+        Assert.Contains("initializeDatabase ? InitialAdminPasswordPrompt.Read() : null", host);
+    }
+    [Theory]
+    [InlineData(null)]
+    [InlineData("replacement-provisioned-password-5678")]
+    public async Task Repeated_bootstrap_preserves_existing_local_credentials(string? configuredPassword)
+    {
         using var db = Db(); await ArgusDbSeeder.SeedAsync(db); var service = Service(db);
-        await service.BootstrapAsync("password1234");
-        Assert.NotNull(await service.LoginAsync("admin", "password1234"));
+        await service.BootstrapAsync("original-provisioned-password-5678");
+        var admin = await db.Users.SingleAsync(); var hash = admin.PasswordHash; var stamp = admin.SecurityStamp;
+        await service.BootstrapAsync(configuredPassword, () => throw new Exception("Must not prompt"));
+        db.ChangeTracker.Clear();
+        admin = await db.Users.SingleAsync();
+        Assert.Equal(hash, admin.PasswordHash); Assert.Equal(stamp, admin.SecurityStamp);
+        Assert.NotNull(await service.LoginAsync("admin", "original-provisioned-password-5678"));
+        Assert.Null(await service.LoginAsync("admin", "replacement-provisioned-password-5678"));
     }
 }
