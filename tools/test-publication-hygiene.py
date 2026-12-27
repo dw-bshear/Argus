@@ -108,6 +108,32 @@ class PublicationHygieneTests(unittest.TestCase):
         self.assertIn('sha256sum --check --strict', security)
         self.assertIn('python3 tools/test-publication-hygiene.py', security)
 
+    def test_codeql_uses_hosted_pinned_extended_analysis_with_explicit_sdk_build(self):
+        path = ROOT / '.github/workflows/codeql.yml'
+        self.assertTrue(path.is_file(), 'Public source needs its CodeQL workflow')
+        body = path.read_text()
+        for contract in ['pull_request:', 'workflow_dispatch:', 'schedule:',
+                         'runs-on: ubuntu-latest', 'security-events: write',
+                         'fail-fast: false', 'queries: security-extended',
+                         'tools: linked', 'build-mode: manual', 'build-mode: none',
+                         'global-json-file: global.json',
+                         'dotnet restore Argus.sln --locked-mode',
+                         'dotnet build Argus.sln --configuration Release --no-restore',
+                         'category: /language:${{ matrix.language }}',
+                         'wait-for-processing: true', 'upload-database: false']:
+            self.assertIn(contract, body)
+        for language in ['csharp', 'javascript-typescript', 'python', 'actions']:
+            self.assertIn('language: ' + language, body)
+        for forbidden in ['pull_request_target', 'self-hosted', 'secrets.',
+                          'continue-on-error: true', 'contents: write']:
+            self.assertNotIn(forbidden, body)
+        for action in re.findall(r'uses:\s*([^\s#]+)', body):
+            self.assertRegex(action, r'^[\w.-]+/[\w.-]+(?:/[\w.-]+)?@[a-f0-9]{40}$')
+        self.assertIn('persist-credentials: false', body)
+        self.assertLess(body.index('global-json-file: global.json'), body.index('dotnet restore'))
+        self.assertLess(body.index('/init@'), body.index('dotnet restore'))
+        self.assertLess(body.index('dotnet build'), body.index('/analyze@'))
+
     def test_runtime_secrets_and_probe_outputs_are_ignored_without_hiding_public_assets(self):
         private_paths = ['.env.production', 'Argus.Web/appsettings.Local.json',
                          'runtime-secrets/initial-admin-password', 'probe-credentials.json',

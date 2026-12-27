@@ -8,6 +8,14 @@ Use GitHub's **Security → Report a vulnerability** option for a private report
 
 Include the affected commit/version, a minimal reproduction using synthetic data, expected/actual behavior and the relevant permission boundary. Do not test systems you are not authorized to assess. Do not attach operational databases, keyrings or protected runtime configuration. Coordinate disclosure privately before sharing security-sensitive details publicly.
 
+## Automated source analysis
+
+The [CodeQL workflow](.github/workflows/codeql.yml) runs GitHub's `security-extended` query suite for C#, JavaScript/TypeScript, Python and GitHub Actions. It runs on pushes and pull requests targeting `main`, weekly on Tuesday at 04:23 UTC, and on manual dispatch. The C# job uses `global.json`, locked dependency restore and an explicit fresh Release build of `Argus.sln`; interpreted-language jobs do not build or run the application.
+
+Actions are pinned to commit IDs, and `tools: linked` selects the CodeQL bundle linked to the pinned action. Jobs use standard GitHub-hosted Ubuntu runners without lab credentials or internal-network access. Results are uploaded to **Security → Code scanning** with a separate category per language. Scanner/build/upload failures fail the workflow; findings form a report-only baseline for triage, not an automatically enabled severity-based merge policy. No findings are automatically dismissed or suppressed.
+
+This configuration does not upload CodeQL databases or create additional Actions artifact archives. It leaves the existing functional tests and Gitleaks checks in place. CodeQL coverage does not include standalone PowerShell or SQL scripts, dependency-advisory analysis or deployment-specific security acceptance. A passing analysis job means the analysis completed, not that the application is vulnerability-free.
+
 ## Support and verification boundaries
 
 Argus is an evaluation build. A public source repository, a successful scanner run or passing portable tests is not a production-security certification or a promise of support for every historical version. Report against the current development branch or identify the exact older release affected.
