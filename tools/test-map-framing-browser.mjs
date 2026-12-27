@@ -54,9 +54,19 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/map-tiles/')) { res.setHeader('Content-Type', 'image/png'); res.end(png); return; }
   if (url.pathname === '/favicon.ico') { res.writeHead(204); res.end(); return; }
   const target = path.resolve(root, '.' + url.pathname);
-  if (!target.startsWith(root + path.sep) || !fs.existsSync(target) || !fs.statSync(target).isFile()) { res.writeHead(404); res.end(); return; }
-  const type = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' }[path.extname(target)] || 'application/octet-stream';
-  res.setHeader('Content-Type', type); res.end(fs.readFileSync(target));
+  if (!target.startsWith(root + path.sep)) { res.writeHead(404); res.end(); return; }
+  let descriptor;
+  try {
+    descriptor = fs.openSync(target, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+    if (!fs.fstatSync(descriptor).isFile()) { res.writeHead(404); res.end(); return; }
+    const content = fs.readFileSync(descriptor);
+    const type = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' }[path.extname(target)] || 'application/octet-stream';
+    res.setHeader('Content-Type', type); res.end(content);
+  } catch (error) {
+    res.writeHead(['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES'].includes(error.code) ? 404 : 500); res.end();
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+  }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;

@@ -2,6 +2,8 @@
 """Portable public-documentation and disposable-probe safety contracts."""
 import importlib.util
 import hashlib
+import contextlib
+import io
 import os
 from pathlib import Path
 import re
@@ -10,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,6 +111,10 @@ class PublicationHygieneTests(unittest.TestCase):
         self.assertIn('sha256sum --check --strict', security)
         self.assertIn('python3 tools/test-publication-hygiene.py', security)
 
+    def test_hosted_security_workflow_exercises_browser_fixture_race_regression(self):
+        body = (ROOT / '.github/workflows/security.yml').read_text()
+        self.assertIn('node --test tools/test-browser-fixture-files.mjs', body)
+
     def test_codeql_uses_hosted_pinned_extended_analysis_with_explicit_sdk_build(self):
         path = ROOT / '.github/workflows/codeql.yml'
         self.assertTrue(path.is_file(), 'Public source needs its CodeQL workflow')
@@ -167,6 +174,63 @@ class PublicationHygieneTests(unittest.TestCase):
         index = ROOT / 'THIRD-PARTY-NOTICES.md'
         self.assertTrue(index.is_file(), 'Missing third-party distribution index')
         self.assertIn('artwork', index.read_text().lower())
+
+    @unittest.skipIf(os.name == 'nt', 'Unix file-mode boundary; Windows uses host ACLs')
+    def test_probe_password_fixture_is_private_at_consumption_and_removed_afterward(self):
+        helper = self.helper()
+        read = helper.read_admin_password
+        observed = []
+
+        def inspect(path):
+            observed.append((path, path.stat().st_mode & 0o777, path.parent.stat().st_mode & 0o777))
+            return read(path)
+
+        with patch.object(self, 'helper', return_value=helper), patch.object(helper, 'read_admin_password', side_effect=inspect):
+            self.test_explicit_protected_password_preserves_content_and_trims_final_line_endings()
+        self.assertEqual(len(observed), 1)
+        path, mode, directory_mode = observed[0]
+        self.assertEqual(mode, 0o600); self.assertEqual(directory_mode, 0o700)
+        self.assertFalse(path.exists(), 'Synthetic password fixture survived temporary-directory cleanup')
+
+    @unittest.skipIf(os.name == 'nt', 'Linux terminal harness; Windows acceptance is separate')
+    def test_terminal_password_fixture_is_owner_only_before_host_start_and_removed_after_failure(self):
+        path = ROOT / 'tools/test-initial-admin-terminal.py'
+        spec = importlib.util.spec_from_file_location('terminal_fixture_review', path)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        observed = []
+
+        class StopBeforeHostStart(Exception):
+            pass
+
+        class MissingProvisioningHost:
+            returncode = 1
+
+            def wait(self, timeout):
+                return self.returncode
+
+            def poll(self):
+                return self.returncode
+
+        def start(command, *, env, stdout, **kwargs):
+            if 'Authentication__InitialAdminPasswordFile' in env:
+                fixture = Path(env['Authentication__InitialAdminPasswordFile'])
+                observed.append((fixture, fixture.stat().st_mode & 0o777, fixture.parent.stat().st_mode & 0o777))
+                self.assertTrue(fixture.read_bytes().endswith(b'\r\n'))
+                raise StopBeforeHostStart()
+            stdout.write(b'Authentication:InitialAdminPasswordFile'); stdout.flush()
+            return MissingProvisioningHost()
+
+        with tempfile.TemporaryDirectory(prefix='argus-terminal-fixture-', dir=os.environ.get('TMPDIR')) as folder:
+            work = Path(folder)
+            with patch.object(module.subprocess, 'Popen', side_effect=start), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(StopBeforeHostStart):
+                    module.check_ordinary_startup(work / 'app' / 'Argus.Web.dll', work, {'Database__Provider': 'InMemory'})
+        self.assertEqual(len(observed), 1)
+        fixture, mode, directory_mode = observed[0]
+        self.assertEqual(mode, 0o600); self.assertEqual(directory_mode, 0o700)
+        self.assertFalse(fixture.exists(), 'Synthetic terminal fixture survived failure cleanup')
 
     def test_explicit_protected_password_preserves_content_and_trims_final_line_endings(self):
         helper = self.helper()

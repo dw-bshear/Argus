@@ -23,6 +23,10 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: python3 tools/test-publication-hygiene.py
+      - name: Browser-fixture descriptor and race regressions
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node --test tools/test-browser-fixture-files.mjs
       - name: Install checksum-pinned Gitleaks
         shell: bash
         run: |

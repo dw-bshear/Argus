@@ -36,6 +36,56 @@ public class DatabaseConnectionSettingsTests : IDisposable
     private static DatabaseConnectionInput Input() => new() { Server = "sql.example.test", Database = "Argus", Username = "argus_runtime", Authentication = "Sql" };
 
     [Fact]
+    public void Reading_unconfigured_sql_only_displays_metadata_without_probing()
+    {
+        using var db = Db(); var probe = new Probe();
+        var runtime = new DatabaseConnectionRuntime(null, null, []);
+        var service = new DatabaseConnectionSettingsService(db, runtime, probe);
+        var view = service.Read();
+        Assert.Empty(view.ActiveServer); Assert.Empty(view.ActiveDatabase);
+        Assert.False(view.HasSavedPassword); Assert.False(view.PendingRestart);
+        Assert.False(view.CanSave); Assert.Null(runtime.ActiveConnectionString);
+        Assert.Equal(0, probe.Calls); Assert.Null(probe.Connection);
+    }
+
+    [Fact]
+    public void Reading_legacy_sql_encryption_settings_does_not_open_or_rewrite_a_connection()
+    {
+        using var db = Db(); var probe = new Probe();
+        var legacy = Original.Replace("Encrypt=True", "Encrypt=False", StringComparison.Ordinal);
+        Assert.NotEqual(Original, legacy);
+        var runtime = new DatabaseConnectionRuntime(legacy, null, []);
+        var service = new DatabaseConnectionSettingsService(db, runtime, probe);
+        var view = service.Read();
+        Assert.Equal("sql.example.test", view.ActiveServer); Assert.Equal("Argus", view.ActiveDatabase);
+        Assert.True(view.HasSavedPassword); Assert.False(view.PendingRestart);
+        Assert.Equal(legacy, runtime.ActiveConnectionString);
+        Assert.Equal(0, probe.Calls); Assert.Null(probe.Connection);
+        Assert.DoesNotContain(new SqlConnectionStringBuilder(Original).Password,
+            System.Text.Json.JsonSerializer.Serialize(view));
+    }
+
+    [Theory]
+    [InlineData("Sql")]
+    [InlineData("Windows")]
+    public async Task Probing_legacy_configuration_requires_encryption_without_changing_runtime(string authentication)
+    {
+        using var db = Db(); var file = FilePath(); var probe = new Probe();
+        var legacy = Original.Replace("Encrypt=True", "Encrypt=False", StringComparison.Ordinal);
+        Assert.NotEqual(Original, legacy); File.WriteAllText(file, legacy);
+        var runtime = new DatabaseConnectionRuntime(legacy, file, []);
+        var service = new DatabaseConnectionSettingsService(db, runtime, probe);
+        var input = Input(); input.Authentication = authentication;
+        Assert.True((await service.TestAsync(1, input, null)).Success);
+        Assert.Equal(1, probe.Calls);
+        var candidate = new SqlConnectionStringBuilder(probe.Connection);
+        Assert.Contains(candidate.Encrypt.ToString(), new[] { "True", "Mandatory" });
+        Assert.False(candidate.TrustServerCertificate);
+        Assert.Equal(authentication == "Windows", candidate.IntegratedSecurity);
+        Assert.Equal(legacy, runtime.ActiveConnectionString); Assert.Equal(legacy, File.ReadAllText(file));
+    }
+
+    [Fact]
     public async Task Test_uses_encryption_and_does_not_change_file_or_runtime()
     {
         using var db = Db(); var file = FilePath(); var probe = new Probe();
