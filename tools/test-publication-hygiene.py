@@ -155,6 +155,22 @@ class PublicationHygieneTests(unittest.TestCase):
         self.assertIn(result.returncode, (0, 1))
         self.assertEqual(set(result.stdout.splitlines()), set(private_paths))
 
+    def test_unused_client_validation_payload_and_orphaned_partial_are_absent(self):
+        for name in ['Argus.Web/wwwroot/lib/jquery-validation',
+                     'Argus.Web/wwwroot/lib/jquery-validation-unobtrusive',
+                     'Argus.Web/Pages/Shared/_ValidationScriptsPartial.cshtml']:
+            self.assertFalse((ROOT / name).exists(), 'Unused validation scaffold remains distributed: ' + name)
+        for page in (ROOT / 'Argus.Web/Pages').rglob('*.cshtml'):
+            body = page.read_text()
+            for reference in ['jquery-validation', 'jquery.validate', '_ValidationScriptsPartial']:
+                self.assertNotIn(reference, body, str(page.relative_to(ROOT)))
+        layout = (ROOT / 'Argus.Web/Pages/Shared/_Layout.cshtml').read_text()
+        self.assertIn('~/lib/jquery/dist/jquery.min.js', layout)
+        self.assertIn('~/lib/bootstrap/dist/js/bootstrap.bundle.min.js', layout)
+        notices = (ROOT / 'THIRD-PARTY-NOTICES.md').read_text()
+        self.assertNotIn('| jQuery Validation', notices)
+        self.assertNotIn('Argus.Web/wwwroot/lib/jquery-validation', notices)
+
     def test_offline_vendor_distributions_retain_their_distinct_notices(self):
         vendor = ROOT / 'Argus.Web/wwwroot/lib'
         required = {

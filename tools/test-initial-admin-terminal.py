@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Linux PTY regression for the real .NET initial-password prompt (no SQL/lab changes)."""
 import html
+from html.parser import HTMLParser
 import http.cookiejar
 import os
 from pathlib import Path
@@ -23,7 +24,7 @@ def check_ordinary_startup(app, work, env):
         listener.bind(('127.0.0.1', 0))
         url = f'http://127.0.0.1:{listener.getsockname()[1]}'
     content_root = work / 'content'
-    content_root.mkdir()
+    (content_root / 'wwwroot').mkdir(parents=True)
     command = ['dotnet', str(app), '--urls', url, '--contentRoot', str(content_root)]
     missing_env = dict(env)
     missing_env.pop('Authentication__InitialAdminPasswordFile', None)
@@ -99,6 +100,46 @@ def check_ordinary_startup(app, work, env):
             assert any(cookie.name == 'Argus.Session.v2' for cookie in cookies), 'Session cookie missing'
             with opener.open(url + '/', timeout=5) as response:
                 assert response.status == 200, 'Provisioned session was not admitted'
+
+            class ScriptReferences(HTMLParser):
+                def __init__(self):
+                    super().__init__()
+                    self.sources = []
+
+                def handle_starttag(self, tag, attrs):
+                    if tag == 'script' and (source := dict(attrs).get('src')):
+                        self.sources.append(source)
+
+            def submit_invalid(route, values, expected):
+                with opener.open(url + route, timeout=5) as response:
+                    page = response.read().decode()
+                scripts = ScriptReferences(); scripts.feed(page)
+                assert not any('jquery-validation' in source or 'jquery.validate' in source for source in scripts.sources), 'Unexpected client-validation script dependency'
+                token = re.search(r'name="__RequestVerificationToken"[^>]*value="([^"]+)"', page)
+                assert token, 'Validation test page lacks antiforgery token'
+                request = urllib.request.Request(url + route, data=urllib.parse.urlencode({
+                    **values, '__RequestVerificationToken': html.unescape(token.group(1))}).encode())
+                with opener.open(request, timeout=5) as response:
+                    assert response.status == 200, 'Invalid input was not returned as a validation response'
+                    body = response.read()
+                for message in expected:
+                    assert message in body, 'Expected server-side validation was not exercised'
+                assert secret.encode() not in body, 'Validation response disclosed the fixture credential'
+
+            submit_invalid('/Account/Password', {'CurrentPassword': secret, 'NewPassword': 'bad', 'ConfirmPassword': 'bad'},
+                           [b'Use a password between 12 and 1024 characters.'])
+            submit_invalid('/Admin/MapTiles', {'MinimumZoom': '9', 'MaximumZoom': '3'},
+                           [b'Choose a map tile .zip package to import.', b'Choose a valid zoom range between 0 and 18.'])
+            for asset in ['/lib/jquery-validation/dist/jquery.validate.min.js',
+                          '/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js']:
+                try:
+                    with opener.open(url + asset, timeout=5):
+                        raise AssertionError('Unused validation asset is still publicly served')
+                except urllib.error.HTTPError as response:
+                    assert response.code == 404, 'Unused validation asset did not return 404'
+            status, headers, body = login(secret)
+            assert status == 302, 'Rejected password change altered the existing credential'
+            print('PASS: invalid password and map-upload posts are rejected server-side without client validation scripts; retired assets return 404.')
         finally:
             if child.poll() is None:
                 child.kill()

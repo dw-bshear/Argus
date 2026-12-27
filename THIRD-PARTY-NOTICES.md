@@ -31,8 +31,6 @@ legal files, not just this table.
 | Bootstrap | 5.3.3 | CSS/JS, full/minified/RTL variants and source maps | [MIT](Argus.Web/wwwroot/lib/bootstrap/LICENSE); bundled Popper separately below |
 | Popper (`@popperjs/core`) | 2.11.8 | Code embedded in Bootstrap bundle variants and maps | [MIT — Federico Zivolo](Argus.Web/wwwroot/lib/bootstrap/POPPER-LICENSE.md) |
 | jQuery | 3.7.1 | Full/slim JS, minified variants and source maps | [MIT — OpenJS Foundation and other contributors](Argus.Web/wwwroot/lib/jquery/LICENSE.txt) |
-| jQuery Validation | 1.21.0 | Validation and additional-methods JS, readable/minified | [MIT — Jörn Zaefferer](Argus.Web/wwwroot/lib/jquery-validation/LICENSE.md) |
-| jQuery Validation Unobtrusive | 4.0.0 | Readable/minified JS | [Published package MIT notice — .NET Foundation and Contributors](Argus.Web/wwwroot/lib/jquery-validation-unobtrusive/LICENSE.txt); upstream banner inconsistency explained below |
 | Leaflet | 1.9.4 | JS/CSS and marker PNGs | [BSD-2-Clause — Volodymyr Agafonkin / CloudMade](Argus.Web/wwwroot/lib/leaflet/LICENSE) |
 | Leaflet.markercluster | 1.5.3 | JS and both marker-cluster stylesheets | [MIT — David Leaver](Argus.Web/wwwroot/lib/leaflet.markercluster/MIT-LICENCE.txt) |
 | MapLibre GL JS | 5.0.1 | Browser bundle, included worker and CSS | [BSD-3-Clause and included upstream notices](Argus.Web/wwwroot/lib/maplibre/LICENSE.txt); [supplemental bundled-dependency notices](Argus.Web/wwwroot/lib/maplibre/THIRD-PARTY-LICENSES.txt) |
@@ -82,16 +80,6 @@ each notice. The existing MapLibre LICENSE.txt additionally preserves
 Mapbox GL JS, glfx.js / Evan Wallace and d3-color / Mike Bostock notices.
 Package metadata is not a substitute for those complete legal texts.
 
-### Unobtrusive validation: upstream notice inconsistency
-
-The official `jquery-validation-unobtrusive@4.0.0` package distributes JS
-headers referring to Apache License 2.0 while its LICENSE.txt contains the
-MIT notice. The vendored readable/minified files and MIT notice retain that
-published upstream combination. This index documents the discrepancy; it
-does not rewrite the JS banner, choose a new license, add an invented Apache
-NOTICE, or represent that upstream has resolved the inconsistency. Seek
-upstream clarification if distribution policy requires that ambiguity to be
-resolved.
 
 ## Glyph, sprite and style provenance
 
@@ -149,8 +137,7 @@ network access to them is required at application runtime.
 - Bootstrap 5.3.3: `https://github.com/twbs/bootstrap/tree/v5.3.3`
 - Popper 2.11.8: `https://github.com/popperjs/popper-core/tree/v2.11.8`
 - jQuery 3.7.1: `https://github.com/jquery/jquery/tree/3.7.1`
-- jQuery Validation 1.21.0: `https://github.com/jquery-validation/jquery-validation/tree/1.21.0`
-- Unobtrusive 4.0.0: `https://registry.npmjs.org/jquery-validation-unobtrusive/-/jquery-validation-unobtrusive-4.0.0.tgz` and `https://github.com/aspnet/jquery-validation-unobtrusive/tree/v4.0.0`
+
 - Leaflet 1.9.4: `https://github.com/Leaflet/Leaflet/tree/v1.9.4`
 - Leaflet.markercluster 1.5.3: `https://github.com/Leaflet/Leaflet.markercluster/tree/v1.5.3`
 - MapLibre 5.0.1: `https://github.com/maplibre/maplibre-gl-js/tree/v5.0.1`
