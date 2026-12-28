@@ -7,6 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { createChromiumPipe } from './chromium-pipe.mjs';
 const chrome = process.argv[2];
 assert(chrome, 'Supply Chromium binary');
 const root = path.resolve('Argus.Web/wwwroot');
@@ -71,31 +72,23 @@ const server = http.createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'argus-framing-'));
-const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
-let ws, id = 0; const pending = new Map(); const errors = [];
+const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: true });
+const cdp = createChromiumPipe(browser);
+let sessionId; const errors = [];
 function command(method, params = {}) {
-  return new Promise((resolve, reject) => {
-    const n = ++id; const timer = setTimeout(() => { pending.delete(n); reject(new Error(`CDP timeout ${method}`)); }, 15000);
-    pending.set(n, { resolve, reject, timer }); ws.send(JSON.stringify({ id: n, method, params }));
-  });
+  return cdp.command(method, params, sessionId);
 }
+cdp.on('event', message => {
+  if (message.sessionId === sessionId && message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text);
+});
 async function evaluate(expression) {
   const result = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
   return result.result.value;
 }
 try {
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) { assert.equal(browser.exitCode, null); await delay(100); }
-  const port = fs.readFileSync(portFile, 'utf8').split('\n')[0];
-  const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
-  ws.onmessage = event => {
-    const message = JSON.parse(event.data), item = pending.get(message.id);
-    if (item) { clearTimeout(item.timer); pending.delete(message.id); message.error ? item.reject(new Error(message.error.message)) : item.resolve(message.result); }
-    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text);
-  };
+  const { targetId } = await cdp.command('Target.createTarget', { url: 'about:blank' });
+  ({ sessionId } = await cdp.command('Target.attachToTarget', { targetId, flatten: true }));
   await command('Page.enable'); await command('Runtime.enable');
   const reports = [];
   for (const next of ['zip', 'raster', 'vector', 'low']) {
@@ -132,10 +125,10 @@ try {
   assert(ranges > 0, 'Official archive range transport was not exercised');
   console.log(JSON.stringify({ result: 'PASS', cases: reports, markerZoom: zoom, archiveRangeResponses: ranges, limitation: 'Synthetic tile fixtures; software WebGL; no authenticated app or geographic dataset acceptance' }, null, 2));
 } finally {
-  ws?.close();
-  try { process.kill(-browser.pid, 'SIGTERM'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
+  cdp.close();
+  try { if (browser.pid) process.kill(-browser.pid, 'SIGTERM'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
   await delay(300);
-  try { process.kill(-browser.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
+  try { if (browser.pid) process.kill(-browser.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
   await new Promise(resolve => server.close(resolve));
   fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }

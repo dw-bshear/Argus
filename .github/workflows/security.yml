@@ -27,6 +27,10 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node --test tools/test-browser-fixture-files.mjs
+      - name: Owned Chromium pipe protocol regressions
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node --test tools/test-chromium-pipe.mjs tools/test-chromium-pipe-browser.mjs
       - name: Install checksum-pinned Gitleaks
         shell: bash
         run: |

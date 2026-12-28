@@ -7,16 +7,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createChromiumPipe } from './chromium-pipe.mjs';
 const [chrome, cookieFile, screenshot] = process.argv.slice(2);
 assert(chrome && cookieFile && screenshot, 'Supply Chromium path, protected cookie file, screenshot path');
 const base = 'http://127.0.0.1:5096';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'argus-vector-browser-'));
-const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: process.platform !== 'win32' });
+const browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--remote-debugging-pipe', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
 const delay = (ms) => new Promise(r => setTimeout(r, ms));
-let ws;
-let nextId = 0;
-const pending = new Map();
+const cdp = createChromiumPipe(browser);
 const sessions = new Map();
 const requests = [];
 const responses = [];
@@ -26,12 +25,7 @@ const consoleErrors = [];
 const runtimeExceptions = [];
 const tasks = new Set();
 function command(method, params = {}, sessionId) {
-  const id = ++nextId;
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 15000);
-    pending.set(id, { resolve, reject, timer });
-    ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
-  });
+  return cdp.command(method, params, sessionId);
 }
 async function configure(sessionId, targetInfo) {
   await command('Network.enable', {}, sessionId);
@@ -46,22 +40,7 @@ async function evaluate(sessionId, expression) {
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
   return result.result.value;
 }
-try {
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) {
-    assert(browser.exitCode === null, 'Chromium exited before debugging became available');
-    await delay(100);
-  }
-  const [port, endpoint] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
-  ws = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
-  await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
-  ws.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.id) {
-      const item = pending.get(message.id);
-      if (item) { clearTimeout(item.timer); pending.delete(message.id); message.error ? item.reject(new Error(message.error.message)) : item.resolve(message.result); }
-      return;
-    }
+cdp.on('event', message => {
     if (message.method === 'Target.attachedToTarget') {
       const task = configure(message.params.sessionId, message.params.targetInfo).catch(e => errors.push(e.message));
       tasks.add(task); task.finally(() => tasks.delete(task));
@@ -71,7 +50,8 @@ try {
     if (message.method === 'Network.loadingFailed' && !message.params.canceled) failures.push(message.params.errorText);
     if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') consoleErrors.push(message.params.args.map(a => a.description || a.value || '').join(' '));
     if (message.method === 'Runtime.exceptionThrown') runtimeExceptions.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
-  });
+});
+try {
   await command('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
   for (let i = 0; i < 100 && !sessions.has(targetId); i++) await delay(50);
@@ -114,13 +94,13 @@ try {
   assert(fallback.markers > 0 && fallback.popup, 'Fallback must preserve business markers and popup');
   console.log(JSON.stringify({ ...report, locationPopup: popup, asyncRendererFallback: 'PASS', archiveRangeResponses: responses.filter(r => r.url.includes('/map-data/') && r.status === 206).length, instrumentedSessions: sessions.size, upstreamIncludingWorkers: external.length, screenshot }, null, 2));
 } finally {
-  ws?.close();
+  cdp.close();
   if (process.platform !== 'win32') {
-    try { process.kill(-browser.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+    try { if (browser.pid) process.kill(-browser.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
   } else browser.kill('SIGTERM');
   await new Promise(resolve => { if (browser.exitCode !== null) resolve(); else { browser.once('exit', resolve); setTimeout(() => { browser.kill('SIGKILL'); resolve(); }, 5000).unref(); } });
   if (process.platform !== 'win32') {
-    try { process.kill(-browser.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+    try { if (browser.pid) process.kill(-browser.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
   }
   await delay(100);
   fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });

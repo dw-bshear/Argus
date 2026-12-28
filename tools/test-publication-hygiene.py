@@ -115,6 +115,20 @@ class PublicationHygieneTests(unittest.TestCase):
         body = (ROOT / '.github/workflows/security.yml').read_text()
         self.assertIn('node --test tools/test-browser-fixture-files.mjs', body)
 
+    def test_browser_probes_use_owned_child_pipes_not_network_debugging(self):
+        for name in ['test-map-framing-browser.mjs', 'test-monitoring-views-browser.mjs', 'test-vector-browser.mjs']:
+            body = (ROOT / 'tools' / name).read_text()
+            self.assertIn("from './chromium-pipe.mjs'", body, name)
+            self.assertIn('--remote-debugging-pipe', body, name)
+            self.assertIn('createChromiumPipe(browser)', body, name)
+            for forbidden in ['DevToolsActivePort', '--remote-debugging-port', '--remote-debugging-address',
+                              'new WebSocket', 'webSocketDebuggerUrl', '/json/list']:
+                self.assertNotIn(forbidden, body, name)
+        self.assertIn('node --test tools/test-chromium-pipe.mjs', (ROOT / '.github/workflows/security.yml').read_text())
+        monitoring = (ROOT / 'tools/test-monitoring-views-browser.mjs').read_text()
+        self.assertIn('Network.setCookies', monitoring)
+        self.assertNotIn('Network.setExtraHTTPHeaders', monitoring, 'Fixture cookies belong in the origin-scoped browser jar')
+
     def test_codeql_uses_hosted_pinned_extended_analysis_with_explicit_sdk_build(self):
         path = ROOT / '.github/workflows/codeql.yml'
         self.assertTrue(path.is_file(), 'Public source needs its CodeQL workflow')
